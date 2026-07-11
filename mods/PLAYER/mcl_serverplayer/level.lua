@@ -14,9 +14,9 @@ local function send_biome_data_updates_p (state)
 	return state.proto >= 7 or levelgen_enabled
 end
 
-local function get_biome_meta (x, y, z)
+local function get_biome_meta (x, y, z, dim)
 	if levelgen_enabled then
-		return mcl_levelgen.get_biome_meta (x, y, z)
+		return mcl_levelgen.get_biome_meta (x, y, z, dim)
 	else
 		return mcl_serverplayer.get_engine_biome_meta (x, y, z)
 	end

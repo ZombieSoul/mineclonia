@@ -251,7 +251,7 @@ function mcl_levelgen.get_biome (pos, allow_sample, always_sample)
 		v.y = lshift (by, 4)
 		v.z = lshift (bz, 4)
 
-		local meta = core.get_meta (v)
+		local meta = core.get_meta (v, dim.data_namespace)
 		str = meta:get_string ("mcl_levelgen:biome_index")
 		if str == "" then
 			-- Biome index was overwritten; load it from
@@ -282,11 +282,11 @@ function mcl_levelgen.get_biome (pos, allow_sample, always_sample)
 	return index_biome_list (str, qx, qy, qz)
 end
 
-function mcl_levelgen.get_biome_meta (bx, by, bz)
+function mcl_levelgen.get_biome_meta (bx, by, bz, dim)
 	v.x = bx * 16
 	v.y = by * 16
 	v.z = bz * 16
-	local meta = core.get_meta (v)
+	local meta = core.get_meta (v, dim)
 	local str = meta:get_string ("mcl_levelgen:biome_index")
 	if not str or str == "" then
 		-- Biome index was overwritten; load it from mod

@@ -762,6 +762,7 @@ end
 
 function mcl_mobs.spawn_cycle (level, chunks, n_chunks, spawn_animals)
 	current_spawn_dim = level
+	mcl_mobs.get_current_spawn_dim = function () return current_spawn_dim end
 	local scratch0 = vector.zero ()
 
 	-- Collect a list of chunks to evaluate for purposes of

@@ -1363,22 +1363,25 @@ local function queue_mapblock_run (x, y_start, y_end, z, d, supplemental,
 	dbg ("Queueing mapblock run: X: %d, Y: %d - %d, Z: %d (supplemental: %s)",
 	     x, y_start, y_end, z, tostring (supplemental))
 
-	-- Lock surrounding MapBlocks.
-
+	-- Lock surrounding MapBlocks. First check if any context block is
+	-- already locked by a different in-flight run. If so, this run's
+	-- context overlaps another run — defer it (leave blocks as PROTO).
+	-- When the other run completes, schedule_regeneration_for_unlock will
+	-- re-evaluate this column and retry.
 	for x, z, y in context_iterator_xzy (ipos1, x, z, y_start, y_end) do
 		local rec = mb_records[hashmapblock (x, y + y_bottom, z)]
-		assert (not rec or rec == run)
+		if rec and rec ~= run then
+			return
+		end
+	end
+
+	for x, z, y in context_iterator_xzy (ipos1, x, z, y_start, y_end) do
 		local state = local_mapblock_state (x, y, z)
 		if state == MBS_PROTO_CHUNK then
 			local_set_mapblock_state (x, y, z, MBS_LOCKED)
-			-- record_whohasit (x, y, z, run)
 		elseif state == MBS_GENERATED then
 			local_set_mapblock_state (x, y, z, MBS_LOCKED_GENERATED)
-			-- record_whohasit (x, y, z, run)
 		else
-			-- dbg ("MapBlock conflict: ", x, y, z,
-			--        dump (run),
-			--        dump (whohasit (x, y, z)))
 			assert (false)
 		end
 	end
@@ -2820,10 +2823,11 @@ local get_biome_meta = mcl_levelgen.get_biome_meta
 function biome_data_for_run (run, result)
 	local data = {}
 	local y_bottom = current_namespace.y_bottom
+	local dim = current_namespace.data_namespace
 
 	for x, z, y in context_iterator_xzy (ipos2, run.x, run.z, run.y1, run.y2) do
 		local hash = hashmapblock (x, y, z)
-		data[hash] = get_biome_meta (x, y + y_bottom, z)
+		data[hash] = get_biome_meta (x, y + y_bottom, z, dim)
 		if not data[hash] then
 			local err
 				= string.format ("Biome metadata for MapBlock %d,%d,%d is unavailable",

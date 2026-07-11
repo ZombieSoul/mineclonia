@@ -186,7 +186,8 @@ function bat_spawner:test_spawn_position (spawn_pos, node_pos, sdata, node_cache
 							       spawn_flag)
 
 		if eligible then
-			local light = core.get_node_light (node_pos)
+			local dim = mcl_mobs.get_current_spawn_dim and mcl_mobs.get_current_spawn_dim ()
+			local light = core.get_node_light (node_pos, nil, dim)
 			local maxlight = 3
 
 			if mcl_util.is_halloween_week () then

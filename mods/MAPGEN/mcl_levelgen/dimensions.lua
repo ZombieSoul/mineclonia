@@ -70,15 +70,22 @@ function mcl_levelgen.initialize_dimensions (seed)
 	dimensions_sorted = dims
 	mcl_levelgen.dimensions_sorted = dims
 
-	-- Build engine-dim-name → mcl_levelgen dimension lookup. Used by
-	-- register_on_generated to route terrain by dim_name instead of Y.
+	-- Build engine-dim-id → mcl_levelgen dimension lookup. The engine
+	-- passes a numeric dim_id to register_on_generated (typed, not a
+	-- string name). The engine dim_id equals the dimension's
+	-- data_namespace (0=overworld, 1=nether, 2=end).
+	local by_engine_id = {}
+	-- Also keep a name → dimension map for player-facing APIs that return
+	-- a dimension name string (e.g. obj:get_dimension()).
 	local by_engine_name = {}
 	for _, dim in ipairs(dims) do
+		by_engine_id[dim.data_namespace] = dim
 		local desc = registered_dimensions[dim.id]
 		if desc and desc.engine_dim_name then
 			by_engine_name[desc.engine_dim_name] = dim
 		end
 	end
+	mcl_levelgen.by_engine_id = by_engine_id
 	mcl_levelgen.by_engine_name = by_engine_name
 
 	local overworld = mcl_levelgen.get_dimension ("mcl_levelgen:overworld")
@@ -115,25 +122,12 @@ function mcl_levelgen.initialize_terrain (dim)
 	end
 end
 
--- The dimension currently being generated, set by register_on_generated
--- from the engine's dim_name parameter. When set, the Y-based lookups
--- below use this instead of deriving the dimension from Y coordinates —
--- which is necessary in the isolated-dimension model where every
--- dimension occupies the same Y range (y_global = 0).
-local current_generation_dim
-
--- Set the generation context. Called at each register_on_generated entry
--- point with the engine's dim_name. nil clears it.
-function mcl_levelgen.set_generation_dim (dim_name)
-	current_generation_dim = dim_name and mcl_levelgen.by_engine_name[dim_name]
-end
-
--- Clear the generation context. Must be called at the END of each
--- register_on_generated callback so that non-generation callers of
--- dims_intersecting (e.g. generate_area for spawn) use Y-based lookup
--- instead of a stale context.
-function mcl_levelgen.clear_generation_dim ()
-	current_generation_dim = nil
+-- Resolve an engine dimension name (e.g. "overworld", as returned by
+-- obj:get_dimension()) to its numeric dim_id (= the dimension's
+-- data_namespace). For non-callback callers that hold a name string.
+function mcl_levelgen.engine_id_for_name (name)
+	local dim = name and mcl_levelgen.by_engine_name[name]
+	return dim and dim.data_namespace
 end
 
 local function dim_intersect_p (dim, y1, y2)
@@ -142,26 +136,20 @@ end
 
 ------------------------------------------------------------------------
 -- Level querying.
+--
+-- NOTE: In the isolated-dimension model, dimensions share Y ranges, so
+-- Y-based lookup (dims_intersecting, dimension_at_layer) is ambiguous.
+-- Generation callbacks route directly via by_engine_id[dim_id] and do NOT
+-- use these functions. The remaining Y-based callers (conv_pos, used during
+-- regeneration) should resolve the dimension from the pipeline context
+-- (current_namespace) rather than relying on Y alone — TODO for a future
+-- cleanup pass.
 ------------------------------------------------------------------------
 
 local i, y1, y2
 
 local function dims_intersecting_iterator ()
 	local dims = dimensions_sorted
-	-- In the isolated-dimension model, the generation context tells us
-	-- which dimension this chunk belongs to. Return it directly — y_offset
-	-- is 0 so the Y math collapses.
-	if current_generation_dim then
-		local dim = current_generation_dim
-		local cg = i == 1  -- only yield once
-		i = i + 1
-		if cg then
-			local y_start = y1 + dim.y_offset
-			local y_end = y2 + dim.y_offset
-			return y1, y2, y_start, y_end, dim
-		end
-		return nil
-	end
 	while i <= #dims do
 		local dim = dimensions_sorted[i]
 		i = i + 1
@@ -183,10 +171,6 @@ function mcl_levelgen.dims_intersecting (y1i, y2i)
 end
 
 function mcl_levelgen.dimension_at_layer (y)
-	-- In the isolated-dimension model, use the generation context.
-	if current_generation_dim then
-		return current_generation_dim
-	end
 	for _, dim in ipairs (dimensions_sorted) do
 		if y >= dim.y_global and y <= dim.y_max then
 			return dim

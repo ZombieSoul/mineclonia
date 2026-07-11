@@ -510,9 +510,11 @@ local function post_process_mapchunk (minp, maxp)
 	end
 end
 
-local function _ersatz_pp(minp, maxp, blockseed, dim_name)
-	if not dim_name or not mcl_levelgen.by_engine_name[dim_name] then return end
-	return post_process_mapchunk(minp, maxp, blockseed)
+local function _ersatz_pp(minp, maxp, blockseed, dim_id)
+	if not dim_id then return end
+	local dim = mcl_levelgen.by_engine_id[dim_id]
+	if not dim then return end
+	return post_process_mapchunk_in_dim (minp, maxp, dim)
 end
 core.register_on_generated (_ersatz_pp)
 

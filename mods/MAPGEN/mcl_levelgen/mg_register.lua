@@ -89,14 +89,11 @@ local function transform_structure_pieces (pieces, dim, minp, maxp)
 	end
 end
 
-local by_engine_name = mcl_levelgen.by_engine_name
+local by_engine_id = mcl_levelgen.by_engine_id
 
-core.register_on_generated (function (vmanip, minp, maxp, _, dim_name)
-	-- Route terrain generation by the engine's dim_name, not by Y.
-	-- Each engine dimension generates its own terrain at normal Y in its
-	-- isolated map. y_offset is 0 for all dimensions (y_global=0).
-	mcl_levelgen.set_generation_dim (dim_name)
-	local dim = by_engine_name and by_engine_name[dim_name]
+core.register_on_generated (function (vmanip, minp, maxp, _, dim_id)
+	-- Route terrain generation by the engine's numeric dim_id.
+	local dim = by_engine_id and by_engine_id[dim_id]
 	if not dim then
 		return
 	end
@@ -163,5 +160,4 @@ core.register_on_generated (function (vmanip, minp, maxp, _, dim_name)
 		core.save_gen_notify ("mcl_levelgen:structure_mask",
 				      structuremask)
 	end
-	mcl_levelgen.clear_generation_dim ()
 end)

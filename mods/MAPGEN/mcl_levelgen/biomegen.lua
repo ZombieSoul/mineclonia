@@ -333,10 +333,9 @@ core.set_gen_notify ({ custom = true, }, nil, {
 	"mcl_levelgen:gen_notifies",
 })
 
-core.register_on_generated (function (minp, maxp, blockseed, dim_name)
+core.register_on_generated (function (minp, maxp, blockseed, dim_id)
 	-- Only process dimensions that have a known mcl_levelgen level.
-	mcl_levelgen.set_generation_dim (dim_name)
-	if not dim_name or not mcl_levelgen.by_engine_name[dim_name] then return end
+	if not dim_id or not mcl_levelgen.by_engine_id[dim_id] then return end
 	local custom = core.get_mapgen_object ("gennotify").custom
 	if not custom then
 		return
@@ -354,7 +353,6 @@ core.register_on_generated (function (minp, maxp, blockseed, dim_name)
 		pos.z = pos.z * 16 + z
 		save_biome_index (pos, bx + ix, by + iy, bz + iz, index)
 	end
-	mcl_levelgen.clear_generation_dim ()
 end)
 
 end

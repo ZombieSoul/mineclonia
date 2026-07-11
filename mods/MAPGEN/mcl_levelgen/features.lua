@@ -1277,14 +1277,14 @@ function mcl_levelgen.process_features_1 ()
 			local biomefeatures = def.features[step]
 
 			if biomefeatures then
-				for _, feature in ipairs (biomefeatures) do
-					if not seen[feature]
-						and run_permits_feature_p (run, feature) then
-						seen[feature] = true
-						assert (indices[feature])
-						insert (features, indices[feature])
+					for _, feature in ipairs (biomefeatures) do
+						if not seen[feature]
+							and run_permits_feature_p (run, feature) then
+							seen[feature] = true
+							assert (indices[feature])
+							insert (features, indices[feature])
+						end
 					end
-				end
 			end
 		end
 		sort (features)

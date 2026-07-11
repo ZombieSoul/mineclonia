@@ -664,15 +664,9 @@ local function generate_spawn_area ()
 	local v2 = vector.offset (spawn_pos, spawn_radius,
 				  dim.y_max, spawn_radius)
 	core.log ("action", string.format ("Generating world spawn from (%d,%d,%d) to (%d,%d,%d)",
-					   v1.x, v1.y, v1.z, v2.x, v2.y, v2.z))
-	-- Set the generation context to overworld so generate_area's
-	-- dims_intersecting only processes the overworld dimension, not the
-	-- overlapping nether/end (which share the same Y range in the
-	-- isolated-dimension model).
-	mcl_levelgen.set_generation_dim ("overworld")
-	mcl_levelgen.generate_area (v1.x, v1.y, v1.z, v2.x, v2.y, v2.z,
+						   v1.x, v1.y, v1.z, v2.x, v2.y, v2.z))
+	mcl_levelgen.generate_area (dim, v1.x, v1.y, v1.z, v2.x, v2.y, v2.z,
 				    report_spawn_generation_progress)
-	mcl_levelgen.clear_generation_dim ()
 end
 
 core.log("action", "[SPAWN] use_detailed_spawning_mechanics = " .. tostring(mcl_biome_dispatch.use_detailed_spawning_mechanics ()))
@@ -794,12 +788,9 @@ local function limbo_restore (player, limbo)
 	mcl_util.teleport_safely (player, LIMBO_POSITION)
 	local v1 = limbo.v1
 	local v2 = limbo.v2
-	-- Set the generation context so generate_area processes the correct
-	-- dimension (the limbo's destination dimension).
-	mcl_levelgen.set_generation_dim (limbo.engine_dim or "overworld")
-	mcl_levelgen.generate_area (v1.x, v1.y, v1.z, v2.x, v2.y, v2.z,
+	local dim = levelgen_dim_for_engine (limbo.engine_dim or "overworld")
+	mcl_levelgen.generate_area (dim, v1.x, v1.y, v1.z, v2.x, v2.y, v2.z,
 				    limbo_callback, player, limbo)
-	mcl_levelgen.clear_generation_dim ()
 end
 
 core.register_on_leaveplayer (function (player)

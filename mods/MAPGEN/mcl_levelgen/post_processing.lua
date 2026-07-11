@@ -831,13 +831,18 @@ local function post_process_mapchunk_in_dim (minp, maxp, dim)
 	by = by - current_namespace.y_bottom
 	by1 = by1 - current_namespace.y_bottom
 
-	-- Chunks outside this dimension's Y range (e.g. bedrock floor/ceiling
-	-- or the void below the overworld) can't be indexed into the namespace.
-	-- Skip them rather than asserting.
-	if by < 0 or by > current_namespace_height - 1 or
-	   by1 < 0 or by1 > current_namespace_height - 1 then
+	-- Chunks outside this dimension's Y range can't be indexed into the
+	-- namespace. With a non-cubic chunksize (e.g. the overworld's (5,32,5)),
+	-- a single generated chunk spans the full vertical extent and its minp.y
+	-- lies below the dimension floor even though most of the chunk is valid.
+	-- Clamp to the namespace range rather than rejecting the whole chunk,
+	-- so the valid portion still receives proto-chunk status; only reject
+	-- chunks that do not overlap the dimension at all.
+	if by1 < 0 or by > current_namespace_height - 1 then
 		return
 	end
+	by = mathmax (by, 0)
+	by1 = mathmin (by1, current_namespace_height - 1)
 
 	-- As the engine saves mod storage before the map database,
 	-- there is still a chance that the database engine will
@@ -916,9 +921,17 @@ local function post_process_mapchunk (minp, maxp)
 end
 
 if not mcl_levelgen.load_feature_environment then
-	local function _pp_gate(minp, maxp, blockseed, dim_name)
-		if not dim_name or not mcl_levelgen.by_engine_name[dim_name] then return end
-		return post_process_mapchunk(minp, maxp, blockseed)
+	local function _pp_gate(minp, maxp, blockseed, dim_id)
+		if not dim_id then return end
+		-- The engine tells us which dimension this chunk belongs to via the
+		-- numeric dim_id. Resolve it directly and route to that dimension's
+		-- post-processing — do NOT guess the dimension from Y (the old
+		-- stacked-model dims_intersecting path), because in the isolated-
+		-- dimension model the overworld's Y range overlaps every nether/end
+		-- chunk and would be picked first, starving nether/end of PROTO status.
+		local dim = mcl_levelgen.by_engine_id[dim_id]
+		if not dim then return end
+		return post_process_mapchunk_in_dim (minp, maxp, dim)
 	end
 	core.register_on_generated (_pp_gate)
 end
@@ -2479,6 +2492,9 @@ function save_gen_data (bx, bx1, by, by1, bz, bz1, chunksize)
 	if pieces then
 		save_structure_pieces (pieces)
 	end
+	-- Signal success so the caller proceeds to schedule regeneration.
+	-- (The early `return nil` paths above cover the missing-heightmap case.)
+	return true
 end
 
 local function manage_heightmaps (dtime)
@@ -3502,23 +3518,20 @@ end
 -- those beyond the world border; MapBlock regeneration where it is
 -- impeded by the world border will also be dispensed with.
 
-function mcl_levelgen.generate_area (x1, y1, z1, x2, y2, z2, cb_progress,
+function mcl_levelgen.generate_area (dim, x1, y1, z1, x2, y2, z2, cb_progress,
 				     data1, data2)
 	local progress = {
 		total_regen = 0,
 		n_regenerated = 0,
 		total_emerge = 0,
 		n_emerged = 0,
-		n_dimensions = 0,
+		n_dimensions = 1,
 	}
 	local saved_namespace_id = current_namespace_id
-	for y1, y2, ystart, yend, dim in dims_intersecting (y1, y2) do
-		local y1 = y1 - dim.y_global
-		local y2 = y2 - dim.y_global
-		generate_area_1 (dim, progress, x1, y1, z1, x2, y2, z2,
-				 cb_progress, data1, data2)
-		progress.n_dimensions = progress.n_dimensions + 1
-	end
+	local dy1 = y1 - dim.y_global
+	local dy2 = y2 - dim.y_global
+	generate_area_1 (dim, progress, x1, dy1, z1, x2, dy2, z2,
+			 cb_progress, data1, data2)
 	switch_to_namespace (saved_namespace_id)
 	cb_progress (progress, data1, data2)
 end

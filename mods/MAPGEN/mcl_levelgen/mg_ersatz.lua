@@ -590,45 +590,27 @@ local function generate_biome_dust (vm, min, max, minp, maxp)
 	end
 end
 
-local dims_intersecting = mcl_levelgen.dims_intersecting
-core.register_on_generated (function (vm, minp, maxp, _, dim_name)
-	if not dim_name or not mcl_levelgen.by_engine_name[dim_name] then return end
+core.register_on_generated (function (vm, minp, maxp, _, dim_id)
+	if not dim_id then return end
+	local dim = mcl_levelgen.by_engine_id[dim_id]
+	if not dim then return end
 	local min, max = vm:get_emerged_area ()
 
 	vm:get_data (cids)
 	vm:get_param2_data (param2s)
 
-	local generated = false
+	-- Route directly to this dimension (no dims_intersecting loop).
+	local y1 = mathmax (minp.y, dim.y_global)
+	local y2 = mathmin (maxp.y, dim.y_max)
+	local ystart = y1 + dim.y_offset
+	local yend = y2 + dim.y_offset
 
-	for y1, y2, ystart, yend, dim in dims_intersecting (minp.y, maxp.y) do
-		if generated then
-			-- Mostly since it would inflate the size of
-			-- the gen_notify arrays, and doesn't really
-			-- appear to be necessary.
-			error ("Not yet implemented: simultaneous generation of multiple dimensions")
-		end
-
-		-- min and max represent the emerged area of the
-		-- vmanip, which is always one mapblock larger than a
-		-- MapChunk and contains generated terrain.
-		--
-		-- This partially supplies the absence of complete map
-		-- data within this dimension, which are not available
-		-- to structures.  Heightmap data only extends to the
-		-- end of this region and the carefree engine proceeds
-		-- on its merry way with fingers crossed, in the hope
-		-- that any damage occasioned by discrepancies will be
-		-- confined to the region that is not actually
-		-- generated, as is its wont...
-
-		build_gn_from_data (min, max, minp, maxp, y1, y2)
-		build_biomemap_from_mgobject (min, max, minp, maxp, y1, y2)
-		do_terrain_modifications (min, max, minp, maxp, y1, y2,
-					  ystart, yend, dim)
-		restore_data_from_gn (min, max, minp, maxp, y1, y2)
-		write_gen_notifies (dim, minp, maxp)
-		generated = true
-	end
+	build_gn_from_data (min, max, minp, maxp, y1, y2)
+	build_biomemap_from_mgobject (min, max, minp, maxp, y1, y2)
+	do_terrain_modifications (min, max, minp, maxp, y1, y2,
+				  ystart, yend, dim)
+	restore_data_from_gn (min, max, minp, maxp, y1, y2)
+	write_gen_notifies (dim, minp, maxp)
 
 	vm:set_data (cids)
 	vm:set_param2_data (param2s)

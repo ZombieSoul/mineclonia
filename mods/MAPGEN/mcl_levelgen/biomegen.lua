@@ -255,8 +255,10 @@ function mcl_levelgen.get_biome (pos, allow_sample, always_sample)
 		str = meta:get_string ("mcl_levelgen:biome_index")
 		if str == "" then
 			-- Biome index was overwritten; load it from
-			-- mod storage.
+			-- mod storage. Key includes the dimension so per-dimension
+			-- biome indices don't collide in the shared mod_storage.
 			str = mod_storage:get_string (concat ({
+				tostring (dim.data_namespace), ":",
 				tostring (bx), ",",
 				tostring (by), ",",
 				tostring (bz),
@@ -290,8 +292,14 @@ function mcl_levelgen.get_biome_meta (bx, by, bz, dim)
 	local str = meta:get_string ("mcl_levelgen:biome_index")
 	if not str or str == "" then
 		-- Biome index was overwritten; load it from mod
-		-- storage.
+		-- storage. The key MUST include the dimension: mod_storage
+		-- is a single global store shared across all dimensions, so
+		-- a key of just "bx,by,bz" would let a nether/end block read
+		-- an overworld block's biome index (or vice versa) when their
+		-- block coordinates collide — contaminating one dimension's
+		-- feature placement with another's biome data.
 		str = mod_storage:get_string (table.concat ({
+			tostring (dim), ":",
 			tostring (bx), ",",
 			tostring (by), ",",
 			tostring (bz),
@@ -305,20 +313,23 @@ function mcl_levelgen.get_biome_meta (bx, by, bz, dim)
 	return str
 end
 
-local function save_biome_index (pos, bx, by, bz, index)
+local function save_biome_index (pos, bx, by, bz, index, dim)
 	-- Saving biome data into an unloaded mapblock's metadata
 	-- within a register_on_generated callback triggers a Luanti
 	-- bug where the mapchunk is liable to be generated twice if
 	-- it has been unloaded since generation.
 	if core.compare_block_status (pos, "loaded") then
-		local meta = core.get_meta (pos)
+		local meta = core.get_meta (pos, dim)
 		meta:set_string ("mcl_levelgen:biome_index", index)
 	else
 		core.log ("info", "save_biome_index: Averted possible regeneration of "
 			  .. bx .. "," .. by .. "," .. bz)
 	end
 
+	-- Key includes dim so per-dimension biome indices don't collide in
+	-- the shared mod_storage (see get_biome_meta).
 	mod_storage:set_string (table.concat ({
+		tostring (dim), ":",
 		tostring (bx), ",",
 		tostring (by), ",",
 		tostring (bz),
@@ -351,7 +362,7 @@ core.register_on_generated (function (minp, maxp, blockseed, dim_id)
 		pos.x = pos.x * 16 + x
 		pos.y = pos.y * 16 + y
 		pos.z = pos.z * 16 + z
-		save_biome_index (pos, bx + ix, by + iy, bz + iz, index)
+		save_biome_index (pos, bx + ix, by + iy, bz + iz, index, dim_id)
 	end
 end)
 

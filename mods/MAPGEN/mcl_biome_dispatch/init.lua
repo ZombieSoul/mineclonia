@@ -513,42 +513,101 @@ local function is_walkable (v, y_off, engine_dim)
 	return def and def.walkable
 end
 
+-- True only if the block at v is genuinely generated and passable
+-- (non-walkable). "ignore" (ungenerated/unloaded) returns FALSE: it is
+-- neither known-clear nor known-solid, and the spawn search must not
+-- accept it as headroom — otherwise the player is placed standing on
+-- terrain whose surroundings are still "ignore" and render as a wall
+-- once generated. The same applies to the ground check: standing on a
+-- block whose headroom is ignore is standing in ungenerated terrain.
+local function is_clear_headroom (v, y_off, engine_dim)
+	v.y = v.y + y_off
+	local node = core.get_node (v, engine_dim)
+	v.y = v.y - y_off
+	if node.name == "ignore" then
+		return false
+	end
+	local def = core.registered_nodes[node.name]
+	return not (def and def.walkable)
+end
+
 local function move_respawn_position (dim, v, engine_dim)
 	local surface, _
 		= mcl_levelgen.map_index_heightmap (dim, v.x, v.z, false)
 	if not surface then
+		core.log ("action", "[SPAWN] move_respawn no heightmap at ("
+			.. v.x .. "," .. v.z .. ") dim=" .. engine_dim)
 		return false
 	end
-	local y = surface + dim.y_global - 2
-	v.y = y
-	core.load_area (v, nil, engine_dim)
+	-- map_index_heightmap returns "surface" as a level-relative value
+	-- (relative to preset.min_y, NOT to dim.y_global). Convert to an
+	-- absolute world Y by adding preset.min_y = dim.y_global + dim.y_offset.
+	-- This is only a HINT for where to start searching; the survivability
+	-- scan below is the authority, so an imperfect hint still yields a
+	-- correct result as long as the search range reaches real ground.
+	local y_hint = surface + dim.y_global + dim.y_offset - 2
 
-	if is_up_face_sturdy (v, engine_dim) then
-		local up_face_sturdy = true
-		-- Search upwards for solid ground.
-		for y = y, y + 80 do
-			if up_face_sturdy
-				and not is_walkable (v, 1, engine_dim)
-				and not is_walkable (v, 2, engine_dim) then
-				v.y = y + 0.5
-				return true
-			end
-			v.y = y + 1
-			up_face_sturdy = is_up_face_sturdy (v, engine_dim)
+	local function log_result (final_y, found)
+		core.log ("action", "[SPAWN] move_respawn engine_dim=" .. engine_dim
+			.. " xz=(" .. v.x .. "," .. v.z .. ")"
+			.. " surface=" .. surface
+			.. " y_hint=" .. y_hint
+			.. (found and (" final_y=" .. final_y) or " FAILED")
+			.. " node0=" .. core.get_node ({x = v.x, y = final_y, z = v.z}, engine_dim).name
+			.. " node+1=" .. core.get_node ({x = v.x, y = final_y + 1, z = v.z}, engine_dim).name
+			.. " node+2=" .. core.get_node ({x = v.x, y = final_y + 2, z = v.z}, engine_dim).name)
+	end
+
+	-- A survivable spawn: the block has a sturdy up-face (real ground via a
+	-- full cube collision box) and two blocks of genuinely-clear headroom
+	-- above (loaded, non-walkable, NOT "ignore"). Rejecting "ignore" is
+	-- essential: ungenerated blocks must not count as headroom or the player
+	-- is placed standing in terrain that renders as a wall once generated.
+	-- Bedrock is not a valid spawn surface (Minecraft rule): it is the
+	-- indestructible world-boundary material. For the nether this is what
+	-- stops the search from accepting the bedrock ceiling — it reads as
+	-- "sturdy ground with air above" because nodes above the ceiling return
+	-- air, so without excluding bedrock the search lands on the ceiling
+	-- instead of descending to the netherrack floor. This also rejects the
+	-- bedrock layer at the bottom of every dimension.
+	local function survivable_at (y)
+		v.y = y
+		core.load_area (v, nil, engine_dim)
+		local ground = core.get_node (v, engine_dim)
+		if ground.name == "mcl_core:bedrock" then
+			return false
 		end
-	else
-		-- Search downwards for solid ground.
-		for y = y, y - 80, -1 do
-			if y < dim.y_global then
-				break
-			end
-			v.y = y
-			if is_up_face_sturdy (v, engine_dim)
-				and not is_walkable (v, 1, engine_dim)
-				and not is_walkable (v, 2, engine_dim) then
-				v.y = y + 0.5
-				return true
-			end
+		return mcl_mobs.is_up_face_sturdy (v, ground)
+			and is_clear_headroom (v, 1, engine_dim)
+			and is_clear_headroom (v, 2, engine_dim)
+	end
+
+	-- Search outward from the hint in BOTH directions, taking the closest
+	-- survivable spot. A single direction is not enough: for an enclosed
+	-- dimension like the nether the heightmap points at the bedrock ceiling
+	-- (the highest non-air block), and the floor is BELOW it; a purely
+	-- upward scan from a sturdy ceiling block would find nothing. Searching
+	-- both directions finds the surface for open dimensions (overworld, end)
+	-- and the terrain floor for enclosed ones (nether) with one function.
+	-- Range covers nether ceiling (~126) to floor (~30): > 100 blocks.
+	local search_range = math.max(dim.y_max - dim.y_global, 110)
+	for d = 0, search_range do
+		-- Prefer scanning downward first: in enclosed dimensions the desired
+		-- floor is below the ceiling hint, and taking the highest survivable
+		-- spot when scanning down lands on top of netherrack just under the
+		-- ceiling air gap (correct nether spawn). For open dimensions the
+		-- hint is already at/near the surface so direction doesn't matter.
+		local y_down = y_hint - d
+		if y_down >= dim.y_global and survivable_at (y_down) then
+			v.y = y_down + 0.5
+			log_result (y_down, true)
+			return true
+		end
+		local y_up = y_hint + d
+		if y_up <= dim.y_max and survivable_at (y_up) then
+			v.y = y_up + 0.5
+			log_result (y_up, true)
+			return true
 		end
 	end
 	return false
@@ -571,7 +630,7 @@ end
 local floor = math.floor
 
 local function respawn_set_pos (player, _)
-	local pos = mcl_biome_dispatch.next_respawn_position (nil)
+	local pos = mcl_biome_dispatch.next_respawn_position (player)
 	player:set_pos (pos)
 end
 
@@ -605,7 +664,8 @@ function mcl_biome_dispatch.next_respawn_position (obj)
 								    v1, v2,
 								    nil,
 								    respawn_set_pos,
-								    nil)
+								    nil,
+								    engine_dim)
 	end
 
 	local diameter = spawn_radius * 2 + 1
@@ -682,6 +742,25 @@ if mcl_biome_dispatch.use_detailed_spawning_mechanics () then
 	core.register_on_newplayer (function (player)
 		local pos = mcl_biome_dispatch.next_respawn_position (player)
 		core.log("action", "[SPAWN] newplayer spawn pos = " .. minetest.pos_to_string(pos))
+		player:set_pos (pos)
+	end)
+
+	-- First-entry to a non-overworld dimension: find a survivable surface
+	-- near the dimension's spawn point, exactly as on_newplayer does for the
+	-- overworld. The engine's changePlayerDimension already called
+	-- sao->setDimension() before firing this callback, so next_respawn_position
+	-- reads the NEW dimension from player:get_dimension() and resolves the
+	-- correct surface. If the spawn area isn't generated yet, it routes
+	-- through the LIMBO system (emerged_teleport_prepare) which regenerates
+	-- the area and then lands the player via respawn_set_pos.
+	core.register_on_enter_dimension (function (player, dim_name)
+		core.log("action", "[SPAWN] on_enter_dimension dim=" .. dim_name)
+		if dim_name == "overworld" then
+			return
+		end
+		local pos = mcl_biome_dispatch.next_respawn_position (player)
+		core.log("action", "[SPAWN] on_enter_dimension placing at "
+			.. minetest.pos_to_string (pos))
 		player:set_pos (pos)
 	end)
 end
@@ -788,7 +867,11 @@ local function limbo_restore (player, limbo)
 	mcl_util.teleport_safely (player, LIMBO_POSITION)
 	local v1 = limbo.v1
 	local v2 = limbo.v2
-	local dim = levelgen_dim_for_engine (limbo.engine_dim or "overworld")
+	local engine_dim = limbo.engine_dim or "overworld"
+	local dim = levelgen_dim_for_engine (engine_dim)
+	core.log ("action", "[SPAWN] limbo_restore engine_dim=" .. engine_dim
+		.. " area=(" .. v1.x .. "," .. v1.y .. "," .. v1.z
+		.. ")-(" .. v2.x .. "," .. v2.y .. "," .. v2.z .. ")")
 	mcl_levelgen.generate_area (dim, v1.x, v1.y, v1.z, v2.x, v2.y, v2.z,
 				    limbo_callback, player, limbo)
 end
@@ -811,7 +894,7 @@ local function stupid_emerge_teleport (_, _, calls_remaining, param)
 	end
 end
 
-function mcl_biome_dispatch.emerged_teleport_prepare (player, v1, v2, msg, callback, data)
+function mcl_biome_dispatch.emerged_teleport_prepare (player, v1, v2, msg, callback, data, engine_dim)
 	if not levelgen_enabled then
 		core.emerge_area (v1, v2, stupid_emerge_teleport,
 				  {callback, player, data,})
@@ -820,6 +903,13 @@ function mcl_biome_dispatch.emerged_teleport_prepare (player, v1, v2, msg, callb
 	if objects_in_limbo[player] then
 		limbo_cancel (player, objects_in_limbo[player])
 	end
+	-- engine_dim names which dimension LIMBO regenerates and repositions in.
+	-- Default to the player's current dimension so callers that don't care
+	-- (e.g. overworld first-login) keep working; explicit callers pass the
+	-- target dimension so cross-dimension entry regenerates the right world.
+	engine_dim = engine_dim
+		or (player.is_player and player:is_player () and player:get_dimension ())
+		or "overworld"
 	local limbo_data = {
 		v1 = v1,
 		v2 = v2,
@@ -827,6 +917,7 @@ function mcl_biome_dispatch.emerged_teleport_prepare (player, v1, v2, msg, callb
 		msg = msg or S ("Loading terrain"),
 		callback = callback,
 		data = data,
+		engine_dim = engine_dim,
 	}
 	objects_in_limbo[player] = limbo_data
 	local escaped = core.formspec_escape (limbo_data.msg)
@@ -845,17 +936,17 @@ local function collect_attached_players (object, players)
 	end
 end
 
-function mcl_biome_dispatch.teleport_with_emerge (object, v1, v2, msg, callback, data)
+function mcl_biome_dispatch.teleport_with_emerge (object, v1, v2, msg, callback, data, engine_dim)
 	local players = {}
 	collect_attached_players (object, players)
 	local limbo_pos
 		= mcl_biome_dispatch.emerged_teleport_prepare (object, v1, v2,
-							       msg, callback, data)
+							       msg, callback, data, engine_dim)
 	mcl_util.teleport_safely (object, limbo_pos)
 
 	for _, player in ipairs (players) do
 		mcl_biome_dispatch.emerged_teleport_prepare (player, v1, v2, msg,
-							     callback, data)
+							     callback, data, engine_dim)
 	end
 end
 

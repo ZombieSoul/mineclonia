@@ -1277,11 +1277,16 @@ function mcl_levelgen.process_features_1 ()
 			local biomefeatures = def.features[step]
 
 			if biomefeatures then
-					for _, feature in ipairs (biomefeatures) do
+						for _, feature in ipairs (biomefeatures) do
 						if not seen[feature]
 							and run_permits_feature_p (run, feature) then
 							seen[feature] = true
-							assert (indices[feature])
+							if not indices[feature] then
+								error(string.format(
+									"feature %q (biome %s, step %d) not in feature_indices[%d]. gen_biomes=%s",
+									tostring(feature), tostring(biome), step, step,
+									table.concat(gen_biomes, ",")))
+							end
 							insert (features, indices[feature])
 						end
 					end

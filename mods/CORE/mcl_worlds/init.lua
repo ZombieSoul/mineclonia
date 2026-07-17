@@ -38,6 +38,14 @@ end
 -- Takes a pos and returns the dimension it belongs to.
 -- In the isolated-dimension model, the dimension is determined by context,
 -- not by Y — every position belongs to the dimension whose map is active.
+-- This is correct when called from a dim-scoped callback (on_generated, ABMs,
+-- per-player handlers), where the engine has pushed the right DimContextGuard.
+--
+-- CAVEAT: in a context-less globalstep the context defaults to overworld, so
+-- this returns "overworld" regardless of which dimension a given position
+-- lives in. Callers that need a specific player's dimension should use
+-- player:get_dimension() instead. The weather globalstep (rain/snow) gates on
+-- the player's dimension directly for this reason (SPAWN_DIAGNOSIS.md §11).
 function mcl_worlds.pos_to_dimension(pos)
 	return core.get_current_dim()
 end

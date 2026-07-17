@@ -62,9 +62,15 @@ mcl_weather.snow.make_weather_for_player = make_weather_for_player
 
 function mcl_weather.snow.make_weather()
 	for player in mcl_util.connected_players() do
-		local pos = mcl_util.get_nodepos (player:get_pos ())
-		if mcl_weather.has_snow(pos) then
-			make_weather_for_player(player)
+		-- Weather is overworld-only; gate on the player's actual dimension
+		-- (the globalstep's dim context defaults to overworld and would
+		-- otherwise let snow follow players into the nether/end).
+		-- SPAWN_DIAGNOSIS.md §11 Layer-2.
+		if player:get_dimension() == "overworld" then
+			local pos = mcl_util.get_nodepos (player:get_pos ())
+			if mcl_weather.has_snow(pos) then
+				make_weather_for_player(player)
+			end
 		end
 	end
 end

@@ -185,7 +185,15 @@ function mcl_weather.rain.make_weather()
 
 	for player in mcl_util.connected_players() do
 		local pos = mcl_util.get_nodepos (player:get_pos ())
-		if mcl_serverplayer.is_csm_at_least (player, 5) then
+		-- Weather is overworld-only. The globalstep runs in the default
+		-- (overworld) dim context, so mcl_worlds.has_weather(pos) would
+		-- wrongly return true for a player standing in the nether/end --
+		-- causing rain to follow players into other dimensions. Gate on the
+		-- player's actual dimension instead. (SPAWN_DIAGNOSIS.md §11 Layer-2.)
+		if player:get_dimension() ~= "overworld" then
+			mcl_weather.rain.remove_sound(player)
+			mcl_weather.remove_spawners_player(player)
+		elseif mcl_serverplayer.is_csm_at_least (player, 5) then
 			mcl_weather.remove_spawners_player (player)
 			mcl_weather.rain.remove_sound (player)
 		elseif mcl_weather.is_underwater (player) or not mcl_weather.has_rain(pos) then

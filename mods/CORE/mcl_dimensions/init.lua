@@ -21,6 +21,7 @@ minetest.register_dimension("nether", {
     weather = "none",
     sky = {
         type = "regular",
+        clouds = false,
         sky_color = {
             day_sky = "#300800",
             day_horizon = "#240606",
@@ -30,18 +31,17 @@ minetest.register_dimension("nether", {
             night_horizon = "#100202",
             indoors = "#0a0101",
         },
-        fog_distance = 24,
+        fog = { fog_distance = 24 },
     },
     sun = { visible = false, sunrise_visible = false },
     moon = { visible = false },
     stars = { visible = false },
-    clouds = false,
 })
 
 -- End
 -- Stage 0 environment config: the End is dark except for its own light
--- sources (no ambient floor), with no sun/moon/stars, no weather, and a black
--- sky. Declared here, applied by the engine on entry.
+-- sources (no ambient floor), with no sun/moon, but a starfield, no weather,
+-- and a black sky. Declared here, applied by the engine on entry.
 minetest.register_dimension("end", {
     mapgen = "singlenode",
     settings = {
@@ -53,6 +53,7 @@ minetest.register_dimension("end", {
     weather = "none",
     sky = {
         type = "regular",
+        clouds = false,
         sky_color = {
             day_sky = "#000000",
             day_horizon = "#000000",
@@ -65,8 +66,7 @@ minetest.register_dimension("end", {
     },
     sun = { visible = false, sunrise_visible = false },
     moon = { visible = false },
-    stars = { visible = false },
-    clouds = false,
+    stars = { visible = true },
 })
 
 -- Log dimensions on startup

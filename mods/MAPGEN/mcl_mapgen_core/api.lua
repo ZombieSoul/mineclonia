@@ -17,6 +17,15 @@ core.register_on_generated(function(minp, maxp, blockseed, dim_name)
 	if mcl_levelgen.levelgen_enabled then
 		return
 	end
+	-- Skip dimensions that use engine density-function terrain (id > 2:
+	-- mineclonia's three built-in dims are 0=overworld, 1=nether, 2=end;
+	-- any higher id is an engine-registered density dimension). Their mapgen
+	-- generates terrain natively; these legacy generators would overwrite it.
+	if type(dim_name) == "number" and dim_name > 2 then
+		core.log("action", "[MCORE] skipping on_generated for dim " .. dim_name)
+		return
+	end
+	core.log("action", "[MCORE] running on_generated for dim " .. tostring(dim_name))
 	local t1 = os.clock()
 	local p1, p2 = {x=minp.x, y=minp.y, z=minp.z}, {x=maxp.x, y=maxp.y, z=maxp.z}
 	if lvm > 0 then

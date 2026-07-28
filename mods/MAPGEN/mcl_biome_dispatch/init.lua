@@ -758,6 +758,12 @@ if mcl_biome_dispatch.use_detailed_spawning_mechanics () then
 		if dim_name == "overworld" then
 			return
 		end
+		-- Skip dimensions mineclonia doesn't manage (e.g. engine density
+		-- dimensions like "density_end"). The engine's findSpawnPos already
+		-- found a safe position for these.
+		if dim_name ~= "nether" and dim_name ~= "end" then
+			return
+		end
 		local pos = mcl_biome_dispatch.next_respawn_position (player)
 		core.log("action", "[SPAWN] on_enter_dimension placing at "
 			.. minetest.pos_to_string (pos))

@@ -1,0 +1,503 @@
+-- mcl_levelgen_shim: provides the mcl_levelgen and mcl_biome_dispatch API
+-- surface that ~30 mineclonia mods depend on, backed by the engine's
+-- density-function system instead of the 61K-line Lua mapgen.
+--
+-- ALL APIs are stubs/no-ops — they let the 30 dependent mods load without
+-- errors. The engine's density-function system handles terrain/biome/features
+-- natively. The collected registrations are stored for future translation.
+
+mcl_levelgen = mcl_levelgen or {}
+mcl_biome_dispatch = mcl_biome_dispatch or {}
+
+-- The levelgen is NOT enabled — we use the engine density system.
+mcl_levelgen.levelgen_enabled = false
+mcl_levelgen.enable_ersatz = false
+
+-- Storage
+mcl_levelgen.registered_biomes = {}
+mcl_levelgen.biome_id_to_name_map = {}
+mcl_levelgen.biome_seed = 0
+mcl_levelgen.dimensions_sorted = {}
+mcl_levelgen.by_engine_id = {}
+mcl_levelgen.by_engine_name = {}
+mcl_levelgen.registered_placed_features = {}
+mcl_levelgen.overworld_preset = nil
+mcl_levelgen.seed = 0
+mcl_levelgen.ipos3 = function(x, y, z) return {x=x, y=y, z=z} end
+
+----------------------------------------------------------------------
+-- Universal no-op function for all stub APIs that should return something
+----------------------------------------------------------------------
+local function noop(...) return nil end
+local function noop_true(...) return true end
+local function noop_false(...) return false end
+local function noop_zero(...) return 0 end
+local function noop_table(...) return {} end
+
+----------------------------------------------------------------------
+-- Registration APIs — collect but don't generate
+----------------------------------------------------------------------
+
+local _collected = { features = {}, configured = {}, placed = {},
+	loot = {}, pools = {}, structures = {}, structure_sets = {},
+	schematics = {}, notifications = {}, data_processors = {} }
+
+function mcl_levelgen.register_feature(name, def)
+	_collected.features[name] = def
+end
+function mcl_levelgen.register_configured_feature(name, def)
+	_collected.configured[name] = def
+end
+function mcl_levelgen.register_placed_feature(name, def)
+	_collected.placed[name] = def
+	mcl_levelgen.registered_placed_features[name] = def
+end
+function mcl_levelgen.register_loot_table(name, table)
+	_collected.loot[name] = table
+end
+function mcl_levelgen.register_template_pool(name, def)
+	_collected.pools[name] = def
+end
+function mcl_levelgen.register_structure(name, def)
+	_collected.structures[name] = def
+end
+function mcl_levelgen.register_structure_set(name, def)
+	_collected.structure_sets[name] = def
+end
+function mcl_levelgen.register_portable_schematic(name, def)
+	_collected.schematics[name] = def
+end
+function mcl_levelgen.register_levelgen_script(path, ...)
+	-- No-op
+end
+function mcl_levelgen.register_data_block_processor(name, fn)
+	_collected.data_processors[name] = fn
+end
+function mcl_levelgen.register_notification_handler(name, fn)
+	_collected.notifications[name] = fn
+end
+function mcl_levelgen.create_entity(x, y, z, entity_name, staticdata)
+	core.add_entity({x=x, y=y, z=z}, entity_name, staticdata)
+end
+
+----------------------------------------------------------------------
+-- Build/placement decorators — return noop functions
+----------------------------------------------------------------------
+
+mcl_levelgen.build_in_biome = noop
+mcl_levelgen.build_in_square = noop
+mcl_levelgen.build_heightmap = noop
+mcl_levelgen.build_count = noop
+mcl_levelgen.build_rarity_filter = noop
+mcl_levelgen.build_surface_water_depth_filter = noop
+mcl_levelgen.build_height_range = noop
+mcl_levelgen.build_count_on_every_layer = noop
+mcl_levelgen.build_constant_height_offset = noop
+mcl_levelgen.build_noise_based_count = noop
+mcl_levelgen.uniform_height = noop
+mcl_levelgen.clamped_height = noop
+mcl_levelgen.biased_to_bottom_height = noop
+mcl_levelgen.build_random_offset = noop
+mcl_levelgen.build_random_spread_placement = noop
+mcl_levelgen.build_attach_to_leaves_decoration = noop
+mcl_levelgen.build_beehive_decoration = noop
+mcl_levelgen.build_biome_list = noop_table
+mcl_levelgen.build_dual_noise_content_provider = noop
+mcl_levelgen.build_environment_scan = noop
+mcl_levelgen.build_leave_vine_decoration = noop
+mcl_levelgen.build_noise_content_provider = noop
+mcl_levelgen.build_noise_threshold_count = noop
+mcl_levelgen.build_noise_threshold_provider = noop
+mcl_levelgen.build_weighted_cid_provider = noop
+mcl_levelgen.build_weighted_list = noop
+mcl_levelgen.buildable_to_p = noop_false
+mcl_levelgen.make_normal_noise = noop
+
+----------------------------------------------------------------------
+-- Query APIs
+----------------------------------------------------------------------
+
+function mcl_levelgen.is_air(pos)
+	local node = core.get_node_or_nil(pos)
+	return node == nil or node.name == "air" or node.name == "ignore"
+end
+
+function mcl_levelgen.is_water_or_air(pos)
+	local node = core.get_node_or_nil(pos)
+	if node == nil then return true end
+	local name = node.name
+	return name == "air" or name == "ignore" or
+		core.get_item_group(name, "water") > 0
+end
+
+function mcl_levelgen.is_air_with_dirt_below(pos)
+	return false
+end
+
+function mcl_levelgen.is_air_with_grass_below(pos)
+	return false
+end
+
+function mcl_levelgen.is_leaf_or_air(pos)
+	local node = core.get_node_or_nil(pos)
+	if node == nil then return true end
+	local name = node.name
+	return name == "air" or name == "ignore" or
+		core.get_item_group(name, "leaves") > 0
+end
+
+function mcl_levelgen.is_cid_dirt(cid)
+	return false
+end
+
+function mcl_levelgen.is_generated(pos)
+	return false
+end
+
+function mcl_levelgen.is_position_walkable(pos)
+	local node = core.get_node_or_nil(pos)
+	if node == nil then return false end
+	local def = core.registered_nodes[node.name]
+	return def and def.walkable
+end
+
+function mcl_levelgen.is_position_hospitable(pos)
+	return mcl_levelgen.is_position_walkable(pos)
+end
+
+function mcl_levelgen.is_levelgen_environment()
+	return core.get_mod_storage == nil
+end
+
+function mcl_levelgen.is_protected_chunk(pos)
+	return false
+end
+
+function mcl_levelgen.is_regeneration_possible(pos)
+	return false
+end
+
+function mcl_levelgen.get_dimension(dim_id)
+	return mcl_levelgen.by_engine_id[dim_id]
+end
+
+function mcl_levelgen.get_biome(pos)
+	local data = core.get_biome_data(pos)
+	if data then
+		return mcl_levelgen.biome_id_to_name_map[data.biome]
+	end
+	return nil
+end
+
+function mcl_levelgen.get_biome_meta(x, y, z, dim)
+	local pos = {x=x, y=y, z=z}
+	local data = core.get_biome_data(pos, dim)
+	if data then
+		return {
+			temperature = data.heat or 0,
+			humidity = data.humidity or 0,
+			weirdness = 0,
+		}
+	end
+	return nil
+end
+
+function mcl_levelgen.level_to_minetest_position(x, y, z)
+	return x, y, -z - 1
+end
+
+function mcl_levelgen.index_heightmap(...)
+	return 0
+end
+
+function mcl_levelgen.get_structures_at(...)
+	return {}
+end
+
+function mcl_levelgen.conv_pos_dimension(...)
+	return 0, 0, 0
+end
+
+function mcl_levelgen.convert_level_position(...)
+	return 0, 0, 0
+end
+
+function mcl_levelgen.dimension_at_layer(...)
+	return nil
+end
+
+function mcl_levelgen.modify_biome_groups(...)
+	-- No-op: biome group modification not needed with density system
+end
+
+function mcl_levelgen.notify_generated(...)
+	-- No-op
+end
+
+function mcl_levelgen.set_region_seed(...)
+	-- No-op: region seeding not needed with density system
+end
+
+function mcl_levelgen.place_one_feature(...)
+	-- No-op: feature placement handled by density system
+end
+
+function mcl_levelgen.place_schematic(...)
+	-- No-op
+end
+
+function mcl_levelgen.request_additional_context(...)
+	-- No-op
+end
+
+----------------------------------------------------------------------
+-- Spatial query stubs (used by structure placement)
+----------------------------------------------------------------------
+
+mcl_levelgen.count_adjoining_non_air = noop_zero
+mcl_levelgen.find_ceiling_and_floor = noop
+mcl_levelgen.get_sturdy_faces = noop_table
+mcl_levelgen.height_of_lowest_corner_including_center = noop_zero
+mcl_levelgen.is_bottom_face_sturdy = noop_false
+mcl_levelgen.is_buildable_to = noop_false
+mcl_levelgen.just_one_neighboring_p = noop_false
+mcl_levelgen.leaf_air_or_non_walkable_p = noop_false
+mcl_levelgen.face_directions = noop_table
+mcl_levelgen.face_opposites = noop_table
+mcl_levelgen.face_sturdy_p = noop_false
+mcl_levelgen.facedir_to_wallmounted = noop_zero
+mcl_levelgen.walkable_p = noop_false
+mcl_levelgen.water_or_lava_p = noop_false
+mcl_levelgen.lava_p = noop_false
+mcl_levelgen.scan_beneath_leaves_far = noop
+mcl_levelgen.require_air = noop_false
+mcl_levelgen.random_schematic_rotation = noop_zero
+
+----------------------------------------------------------------------
+-- Vmanip helpers
+----------------------------------------------------------------------
+
+function mcl_levelgen.construct_cid_list(...)
+	return {}
+end
+
+function mcl_levelgen.set_block(vm, pos, content_id, param2)
+	vm:set_node_at(pos, {name = core.get_name_from_content_id(content_id),
+		param2 = param2 or 0})
+end
+
+function mcl_levelgen.get_block(vm, pos)
+	local node = vm:get_node_at(pos)
+	return core.get_content_id(node.name), node.param2 or 0
+end
+
+function mcl_levelgen.fix_lighting(vm, minp, maxp)
+	-- No-op
+end
+
+----------------------------------------------------------------------
+-- Placement run context
+----------------------------------------------------------------------
+
+mcl_levelgen.placement_run_minp = {x=0, y=0, z=0}
+mcl_levelgen.placement_run_maxp = {x=0, y=0, z=0}
+mcl_levelgen.placement_run_min_y = 0
+mcl_levelgen.placement_level_min = 0
+mcl_levelgen.placement_level_height = 0
+
+----------------------------------------------------------------------
+-- Jigsaw
+----------------------------------------------------------------------
+
+mcl_levelgen.jigsaw_create_start = noop
+mcl_levelgen.wall_update_processor = noop
+
+----------------------------------------------------------------------
+-- RNG helpers
+----------------------------------------------------------------------
+
+local SimpleRNG = {}
+SimpleRNG.__index = SimpleRNG
+function SimpleRNG.new(seed)
+	local self = setmetatable({}, SimpleRNG)
+	self.state = seed or 0
+	return self
+end
+function SimpleRNG:next(min, max)
+	self.state = (self.state * 1103515245 + 12345) % (2^31)
+	local v = self.state / (2^31)
+	if min and max then
+		return math.floor(v * (max - min + 1)) + min
+	end
+	return v
+end
+
+mcl_levelgen.xoroshiro = function(seed) return SimpleRNG.new(seed) end
+mcl_levelgen.jvm_random = function(seed) return SimpleRNG.new(seed) end
+mcl_levelgen.fisher_yates = function(t)
+	-- In-place shuffle
+	for i = #t, 2, -1 do
+		local j = math.random(1, i)
+		t[i], t[j] = t[j], t[i]
+	end
+	return t
+end
+
+mcl_levelgen.ull = function(...)
+	return math.random(0, 2^53)
+end
+mcl_levelgen.extull = mcl_levelgen.ull
+mcl_levelgen.ipos = function(...) return 0 end
+
+----------------------------------------------------------------------
+-- Initialize after mods load
+----------------------------------------------------------------------
+
+core.register_on_mods_loaded(function()
+	mcl_levelgen.seed = tonumber(core.get_mapgen_setting("seed")) or 0
+	mcl_levelgen.biome_seed = mcl_levelgen.seed
+	for name, def in pairs(core.registered_biomes or {}) do
+		mcl_levelgen.registered_biomes[name] = def
+		local id = core.get_biome_id(name)
+		if id then
+			mcl_levelgen.biome_id_to_name_map[id] = name
+		end
+	end
+	minetest.log("action", "[mcl_levelgen_shim] initialized with seed=" ..
+		mcl_levelgen.seed)
+end)
+
+----------------------------------------------------------------------
+-- mcl_biome_dispatch replacement
+----------------------------------------------------------------------
+
+function mcl_biome_dispatch.get_biome_name(pos)
+	if type(pos) ~= "table" then return nil end
+	local data = core.get_biome_data(pos)
+	if data then
+		return mcl_levelgen.biome_id_to_name_map[data.biome]
+	end
+	return nil
+end
+
+mcl_biome_dispatch.get_biome_name_nosample = mcl_biome_dispatch.get_biome_name
+
+function mcl_biome_dispatch.get_sky_color(pos)
+	local dim = core.get_current_dim()
+	local dim_def = core.get_dimension_def(dim)
+	if dim_def and dim_def.env_configured then
+		return "#000000"
+	end
+	return "#78A7FF"
+end
+
+mcl_biome_dispatch.get_fog_color = mcl_biome_dispatch.get_sky_color
+
+function mcl_biome_dispatch.get_sky_and_fog_colors(pos)
+	local c = mcl_biome_dispatch.get_sky_color(pos)
+	return c, c
+end
+
+function mcl_biome_dispatch.is_position_cold(name, pos)
+	if not name then return false end
+	local data = core.get_biome_data(pos)
+	if data and data.heat then
+		return data.heat < 0.15
+	end
+	return false
+end
+
+function mcl_biome_dispatch.is_position_arid(name, pos)
+	if not name then return false end
+	local data = core.get_biome_data(pos)
+	if data and data.humidity then
+		return data.humidity < -0.15
+	end
+	return false
+end
+
+function mcl_biome_dispatch.get_temperature_in_biome(pos)
+	local data = core.get_biome_data(pos)
+	if data then return data.heat or 0 end
+	return 0
+end
+
+function mcl_biome_dispatch.make_biome_test(biomes)
+	return function(pos)
+		local name = mcl_biome_dispatch.get_biome_name(pos)
+		if not name then return false end
+		for _, b in ipairs(biomes) do
+			if name == b then return true end
+		end
+		return false
+	end
+end
+
+function mcl_biome_dispatch.build_biome_list(pos)
+	local name = mcl_biome_dispatch.get_biome_name(pos)
+	return name and {name} or {}
+end
+
+function mcl_biome_dispatch.use_detailed_spawning_mechanics()
+	return false
+end
+
+function mcl_biome_dispatch.next_respawn_position(obj)
+	return obj:get_pos()
+end
+
+function mcl_biome_dispatch.get_spawn_point_2d()
+	return {x=0, z=0}
+end
+
+mcl_biome_dispatch.in_limbo = function(player_name) return false end
+mcl_biome_dispatch.is_limbo_pos = function(pos) return false end
+mcl_biome_dispatch.get_end_portal_pos = function() return nil end
+
+function mcl_biome_dispatch.locate_structure_near(structure_name, pos, radius)
+	return nil
+end
+
+function mcl_biome_dispatch.get_stronghold_positions()
+	return {}
+end
+
+function mcl_biome_dispatch.is_slime_chunk(pos)
+	local seed = tonumber(core.get_mapgen_setting("seed")) or 0
+	local x = math.floor(pos.x / 16)
+	local z = math.floor(pos.z / 16)
+	local bxor = bit and bit.bxor or function(a, b) return a end
+	local hash = bxor(bxor(x * 0x1f1f1f1f, z * 0x36363636), seed)
+	return (hash % 10) == 0
+end
+
+function mcl_biome_dispatch.teleport_with_emerge(player, target_pos, dim_name, callback)
+	player:set_pos(target_pos)
+	if callback then callback() end
+end
+
+----------------------------------------------------------------------
+-- mcl_structures stub (used by mcl_portals, mcl_dungeons, etc.)
+----------------------------------------------------------------------
+
+mcl_structures = mcl_structures or {}
+
+function mcl_structures.register_structure(name, def)
+	-- No-op: structure registration collected for future use.
+	mcl_structures._registered = mcl_structures._registered or {}
+	mcl_structures._registered[name] = def
+end
+
+function mcl_structures.register_structure_set(name, def)
+	-- No-op
+end
+
+function mcl_structures.place_structure(pos, structure_name, rotation, ...)
+	-- Attempt to place the schematic if it has filenames
+	local def = mcl_structures._registered and mcl_structures._registered[structure_name]
+	if def and def.filenames then
+		core.place_schematic(pos, def.filenames[1], rotation or "0", {}, true)
+	end
+end
+
+minetest.log("action", "[mcl_levelgen_shim] loaded")

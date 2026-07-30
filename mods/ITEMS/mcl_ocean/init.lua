@@ -17,4 +17,4 @@ dofile(modpath.."/kelp.lua")
 dofile(modpath.."/sea_pickle.lua")
 
 -- Async feature registration.
-mcl_levelgen.register_levelgen_script (modpath .. "/lg_register.lua")
+-- STRIPPED: mcl_levelgen.register_levelgen_script (modpath .. "/lg_register.lua")

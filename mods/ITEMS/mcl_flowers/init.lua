@@ -471,4 +471,4 @@ core.register_alias("mcl_core:tallgrass", "mcl_flowers:tallgrass")
 
 dofile(modpath.."/register.lua")
 
-mcl_levelgen.register_levelgen_script (modpath .. "/lg_register.lua")
+-- STRIPPED: mcl_levelgen.register_levelgen_script (modpath .. "/lg_register.lua")

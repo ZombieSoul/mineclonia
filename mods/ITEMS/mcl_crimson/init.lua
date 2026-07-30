@@ -577,4 +577,4 @@ core.register_abm({
 	end
 })
 
-mcl_levelgen.register_levelgen_script (modpath .. "/lg_register.lua")
+-- STRIPPED: mcl_levelgen.register_levelgen_script (modpath .. "/lg_register.lua")

@@ -439,4 +439,4 @@ core.register_craft({
 local modpath = core.get_modpath (core.get_current_modname ())
 dofile(modpath.."/nether_wart.lua")
 dofile(modpath.."/lava.lua")
-mcl_levelgen.register_levelgen_script (modpath .. "/lg_register.lua")
+-- STRIPPED: mcl_levelgen.register_levelgen_script (modpath .. "/lg_register.lua")

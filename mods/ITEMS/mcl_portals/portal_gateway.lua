@@ -25,7 +25,9 @@ local gateway_positions = {
 	{x = 91, y = portal_y, z = -29},
 }
 
-local path_gateway_portal = core.get_modpath("mcl_structures").."/schematics/mcl_structures_end_gateway_portal.mts"
+local gateway_schematic_path = core.get_modpath("mcl_portals").."/schematics/mcl_structures_end_gateway_portal.mts"
+local f = io.open(gateway_schematic_path, "rb")
+local path_gateway_portal = f and f:close() and gateway_schematic_path or nil
 
 local function spawn_gateway_portal(pos, dest_str)
 	return mcl_structures.place_schematic(vector.add(pos, vector.new(-1, -2, -1)), path_gateway_portal, "0", nil, true, nil, dest_str and function()

@@ -8,6 +8,16 @@ core.register_alias("mapgen_water_source", "mcl_core:water_source")
 core.register_alias("mapgen_river_water_source", "mclx_core:river_water_source")
 core.register_alias("mapgen_lava_source", "mcl_nether:nether_lava_source")
 
+-- CRITICAL: The overworld (dim 0) is created from map_meta.txt BEFORE any
+-- mod loads. If map_meta.txt doesn't say mg_name=density, the overworld
+-- gets v7 or singlenode and our density system never runs for it.
+-- We must set the mapgen settings at the earliest possible point —
+-- before the server creates the overworld map.
+core.set_mapgen_setting("mg_name", "density", true)
+core.set_mapgen_setting("biomegen_type", "density_select", true)
+core.set_mapgen_setting("mapgen_limit", "31000", true)
+core.set_mapgen_setting("flags", "light", true)
+
 ----------------------------------------------------------------------
 -- Biome definitions (data, not code)
 -- These use the engine's register_biome with points for density_select
@@ -26,6 +36,7 @@ local function reg_biome(name, def)
 end
 
 -- Overworld surface biomes (temperature × humidity selection)
+-- Each has a DISTINCT node_top so they're visually identifiable.
 reg_biome("plains", {
 	node_top = "mcl_core:dirt_with_grass", node_filler = "mcl_core:dirt",
 	node_stone = "mcl_core:stone",
@@ -34,39 +45,38 @@ reg_biome("plains", {
 reg_biome("forest", {
 	node_top = "mcl_core:dirt_with_grass", node_filler = "mcl_core:dirt",
 	node_stone = "mcl_core:stone",
-	points = { temperature = 0.2, humidity = 0.7 },
+	points = { temperature = 0.1, humidity = 0.8 },
 })
 reg_biome("desert", {
 	node_top = "mcl_core:sand", node_filler = "mcl_core:sand",
 	node_stone = "mcl_core:sandstone",
-	points = { temperature = 0.9, humidity = -0.5 },
+	points = { temperature = 0.8, humidity = -0.4 },
 })
 reg_biome("savanna", {
-	node_top = "mcl_core:dirt_with_grass", node_filler = "mcl_core:coarse_dirt",
+	node_top = "mcl_core:coarse_dirt", node_filler = "mcl_core:coarse_dirt",
 	node_stone = "mcl_core:stone",
-	points = { temperature = 0.7, humidity = -0.3 },
+	points = { temperature = 0.5, humidity = -0.2 },
 })
 reg_biome("taiga", {
-	node_top = "mcl_core:dirt_with_grass", node_filler = "mcl_core:dirt",
+	node_top = "mcl_core:podzol", node_filler = "mcl_core:dirt",
 	node_stone = "mcl_core:stone",
 	points = { temperature = -0.3, humidity = 0.5 },
 })
 reg_biome("snowy_tundra", {
 	node_top = "mcl_core:snowblock", node_filler = "mcl_core:dirt",
 	node_stone = "mcl_core:stone",
-	points = { temperature = -0.8, humidity = 0.1 },
+	points = { temperature = -0.7, humidity = 0.1 },
+})
+reg_biome("beach", {
+	node_top = "mcl_core:sand", node_filler = "mcl_core:sand",
+	node_stone = "mcl_core:stone",
+	points = { temperature = 0.3, humidity = 0.6 },
 })
 reg_biome("mountains", {
 	node_top = "mcl_core:stone", node_filler = "mcl_core:stone",
 	node_stone = "mcl_core:stone",
 	y_min = 80,
 	points = { temperature = -0.2, humidity = 0.2 },
-})
-reg_biome("ocean", {
-	node_top = "mcl_core:sand", node_filler = "mcl_core:sand",
-	node_stone = "mcl_core:stone",
-	y_max = 0,
-	points = { temperature = 0.3, humidity = 0.5 },
 })
 
 -- Deep stone biome (underground)
@@ -120,45 +130,34 @@ minetest.register_dimension("overworld", {
 		temperature = {
 			type = "noise",
 			params = {
-				offset = 0, scale = 1, spread = {x=400, y=400, z=400},
-				seed = 4242, octaves = 2, persist = 0.5,
+				offset = 0, scale = 1, spread = {x=200, y=200, z=200},
+				seed = 4242, octaves = 4, persist = 0.5,
 			},
 		},
 		humidity = {
 			type = "noise",
 			params = {
-				offset = 0, scale = 1, spread = {x=500, y=500, z=500},
-				seed = 9988, octaves = 2, persist = 0.5,
+				offset = 0, scale = 1, spread = {x=250, y=250, z=250},
+				seed = 9988, octaves = 4, persist = 0.5,
 			},
 		},
 		surface_depth = "engine",
 	},
 	fill_node = "mcl_core:stone",
-	-- Terrain: hills with caves
+	-- Terrain: rolling hills above sea level (Y=0), solid deep underground.
+	-- The density is: (y_gradient - terrain_noise) which gives solid below
+	-- the surface line and air above. The surface line is bumpy from noise.
+	-- No caves in Phase 2 — the abs(noise) cave technique caused floating
+	-- blocks. Caves will return with a proper cave-only composition later.
 	density = {
-		type = "min",
-		a = {
-			type = "subtract",
-			a = { type = "y_gradient", y_min = -64, y_max = 128, low = 1.0, high = -1.0 },
-			b = {
-				type = "noise",
-				params = {
-					offset = 0, scale = 0.5, spread = {x=80, y=80, z=80},
-					seed = 1337, octaves = 4, persist = 0.5,
-				},
-			},
-		},
-		-- Caves: carve tunnels where abs(noise) < threshold
+		type = "subtract",
+		a = { type = "y_gradient", y_min = -32, y_max = 96, low = 1.0, high = -1.0 },
 		b = {
-			type = "subtract",
-			a = {
-				type = "abs",
-				input = { type = "noise", params = {
-					offset = 0, scale = 1, spread = {x=18, y=18, z=18},
-					seed = 7777, octaves = 2, persist = 0.5,
-				}},
+			type = "noise",
+			params = {
+				offset = 0, scale = 0.6, spread = {x=100, y=100, z=100},
+				seed = 1337, octaves = 4, persist = 0.5,
 			},
-			b = 0.08,
 		},
 	},
 })

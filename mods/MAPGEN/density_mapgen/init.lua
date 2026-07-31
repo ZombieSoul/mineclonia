@@ -149,6 +149,17 @@ minetest.register_dimension("overworld", {
 	-- the surface line and air above. The surface line is bumpy from noise.
 	-- No caves in Phase 2 — the abs(noise) cave technique caused floating
 	-- blocks. Caves will return with a proper cave-only composition later.
+	-- Shape B Rung 3b: feature zones. The C++ pass fires "trees" on ~1 in
+	-- 25 surface columns; the mapgen-env callback (mapgen.lua) reads the
+	-- biome at each hit and places the matching schematic. Trees are thus
+	-- biome-aware without per-biome zones.
+	feature_zones = {
+		{
+			name = "trees",
+			where = { type = "constant", value = 1.0 }, -- fires everywhere
+			probability = 0.04,    -- ~1 in 25 surface columns get a tree
+		},
+	},
 	density = {
 		type = "subtract",
 		a = { type = "y_gradient", y_min = -32, y_max = 96, low = 1.0, high = -1.0 },
@@ -275,6 +286,64 @@ minetest.register_dimension("end", {
 		},
 	},
 })
+
+----------------------------------------------------------------------
+-- Ore definitions (data, not code)
+-- Standard register_ore — the density mapgen calls placeAllOres like
+-- every other mapgen. Ores replace stone underground at various depths.
+-- clust_scarcity = average nodes between clusters (higher = rarer).
+-- clust_size = cluster bounding box (in nodes per axis).
+-- clust_num_ores = max ore nodes per cluster.
+----------------------------------------------------------------------
+
+-- Helper: register a scatter ore vein with sensible defaults.
+local function reg_ore(ore_node, def)
+	def.ore_type = "scatter"
+	def.ore = ore_node
+	def.wherein = def.wherein or "mcl_core:stone"
+	minetest.register_ore(def)
+end
+
+-- Coal: abundant, shallow to deep
+reg_ore("mcl_core:stone_with_coal",
+	{ y_max = 96, y_min = -64, clust_scarcity = 525, clust_num_ores = 8, clust_size = 3 })
+reg_ore("mcl_core:stone_with_coal",
+	{ y_max = 96, y_min = -64, clust_scarcity = 3500, clust_num_ores = 20, clust_size = 5 })
+
+-- Iron: common, mid-depth
+reg_ore("mcl_core:stone_with_iron",
+	{ y_max = 32, y_min = -48, clust_scarcity = 840, clust_num_ores = 5, clust_size = 3 })
+reg_ore("mcl_core:stone_with_iron",
+	{ y_max = -32, y_min = -128, clust_scarcity = 1200, clust_num_ores = 8, clust_size = 3 })
+
+-- Copper: uncommon, mid-depth
+reg_ore("mcl_copper:stone_with_copper",
+	{ y_max = 16, y_min = -64, clust_scarcity = 2800, clust_num_ores = 5, clust_size = 3 })
+
+-- Gold: rare, deep
+reg_ore("mcl_core:stone_with_gold",
+	{ y_max = -32, y_min = -128, clust_scarcity = 3600, clust_num_ores = 4, clust_size = 2 })
+
+-- Redstone: rare, deep
+reg_ore("mcl_core:stone_with_redstone",
+	{ y_max = -48, y_min = -128, clust_scarcity = 4200, clust_num_ores = 5, clust_size = 3 })
+
+-- Lapis: rare, deep
+reg_ore("mcl_core:stone_with_lapis",
+	{ y_max = -48, y_min = -128, clust_scarcity = 4800, clust_num_ores = 4, clust_size = 2 })
+
+-- Diamond: very rare, deepest
+reg_ore("mcl_core:stone_with_diamond",
+	{ y_max = -64, y_min = -128, clust_scarcity = 4800, clust_num_ores = 3, clust_size = 2 })
+
+-- Emerald: extremely rare (single-block veins)
+reg_ore("mcl_core:stone_with_emerald",
+	{ y_max = -32, y_min = -128, clust_scarcity = 12000, clust_num_ores = 1, clust_size = 1 })
+
+-- Nether quartz: netherrack veins (nether dimension)
+reg_ore("mcl_nether:quartz_ore",
+	{ wherein = "mcl_nether:netherrack", y_max = 128, y_min = 0,
+	  clust_scarcity = 2000, clust_num_ores = 5, clust_size = 3 })
 
 -- Register the mapgen-env script for feature placement callback
 -- (trees, structures, etc. via register_on_feature_placement)

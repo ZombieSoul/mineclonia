@@ -280,7 +280,8 @@ end
 function elytra_entity:underwater()
 	local player = self.driver
 	local fly_pos = player:get_pos()
-	local fly_node = core.get_node(vector.offset(fly_pos,0,-0.1,0)).name
+	local dim = player:get_dimension()
+	local fly_node = core.get_node(vector.offset(fly_pos,0,-0.1,0), dim).name
 	local def = core.registered_nodes[fly_node]
 	local liquid_type = def and (def.liquidtype or def._liquidtype)
 
@@ -416,7 +417,8 @@ mcl_player.register_globalstep(function (player)
 	end
 
 	local fly_pos = player:get_pos()
-	local fly_node = core.get_node(vector.offset(fly_pos,0,-0.1,0)).name
+	local dim = player:get_dimension()
+	local fly_node = core.get_node(vector.offset(fly_pos,0,-0.1,0), dim).name
 	local fly_node_walkable = core.registered_nodes[fly_node]
 		and core.registered_nodes[fly_node].walkable
 

@@ -20,22 +20,23 @@ local node_search_list =
 	--[[C]]	{x =  0, y = 1, z =  1},	--
 	}
 
-local function get_far_node(pos)
-	local node = core.get_node(pos)
-	if node.name ~= "ignore" then
-		return node
+	local function get_far_node(pos, dim)
+		local node = core.get_node(pos, dim)
+		if node.name ~= "ignore" then
+			return node
+		end
+		core.get_voxel_manip():read_from_map(pos, pos)
+		return core.get_node(pos, dim)
 	end
-	core.get_voxel_manip():read_from_map(pos, pos)
-	return core.get_node(pos)
-end
 
-local function good_for_respawn(pos, player)
+	local function good_for_respawn(pos, player)
+	local dim = player and player:get_dimension() or core.get_current_dim()
 	local pos0 = {x = pos.x, y = pos.y - 1, z = pos.z}
 	local pos1 = {x = pos.x, y = pos.y, z = pos.z}
 	local pos2 = {x = pos.x, y = pos.y + 1, z = pos.z}
-	local node0 = get_far_node(pos0)
-	local node1 = get_far_node(pos1)
-	local node2 = get_far_node(pos2)
+	local node0 = get_far_node(pos0, dim)
+	local node1 = get_far_node(pos1, dim)
+	local node2 = get_far_node(pos2, dim)
 
 	local nn0, nn1, nn2 = node0.name, node1.name, node2.name
 	if	   core.get_item_group(nn0, "destroys_items") ~=0
@@ -47,8 +48,8 @@ local function good_for_respawn(pos, player)
 		or core.is_protected(pos0, player or "")
 		or core.is_protected(pos1, player or "")
 		or core.is_protected(pos2, player or "")
-		or (not player and core.get_node_light(pos1, 0.5) < 8)
-		or (not player and core.get_node_light(pos2, 0.5) < 8)
+		or (not player and core.get_node_light(pos1, 0.5, dim) < 8)
+		or (not player and core.get_node_light(pos2, 0.5, dim) < 8)
 		or nn0 == "ignore"
 		or nn1 == "ignore"
 		or nn2 == "ignore"

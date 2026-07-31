@@ -75,8 +75,8 @@ core.register_allow_player_inventory_action(function(_, action, _, inventory_inf
 	end
 end)
 
-local function node_ok(pos, fallback)
-	local node = core.get_node_or_nil(pos)
+local function node_ok(pos, fallback, dim)
+	local node = core.get_node_or_nil(pos, dim)
 	if node and node.name and core.registered_nodes[node.name] then
 		return node.name
 	end
@@ -145,8 +145,10 @@ end)
 
 --cache nodes near the player according to offsets defined above
 mcl_player.register_globalstep(function(player)
+	local pos = player:get_pos()
+	local dim = player:get_dimension()
 	for k, v in pairs(nodeinfo_pos) do
-		mcl_player.players[player].nodes[k] = node_ok(vector.add(player:get_pos(), v))
+		mcl_player.players[player].nodes[k] = node_ok(vector.add(pos, v), nil, dim)
 	end
 end)
 

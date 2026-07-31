@@ -214,12 +214,15 @@ minetest.register_dimension("nether", {
 minetest.register_dimension("end", {
 	mapgen = "density",
 	settings = {
-		water_level = -100,
+		water_level = -31001,  -- below -MAX_MAP_GENERATION_LIMIT = no water
 	},
 	fill_node = "mcl_end:end_stone",
 	ambient_light = 0,
 	has_skylight = false,
 	weather = "none",
+	own_time = true,
+	time_of_day = 0,      -- eternal midnight (full starfield)
+	time_speed = 0,
 	sky = {
 		type = "regular",
 		clouds = false,

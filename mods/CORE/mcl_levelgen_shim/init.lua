@@ -400,6 +400,13 @@ end
 
 function mcl_biome_dispatch.is_position_cold(name, pos)
 	if not name then return false end
+	if not pos then
+		-- Some callers pass only the biome name (no pos). Infer coldness
+		-- from the name itself — cold biomes have "snow"/"taiga"/"tundra".
+		local lname = name:lower()
+		return lname:find("snow") or lname:find("taiga") or lname:find("tundra")
+			or lname:find("ice") or lname:find("frozen")
+	end
 	local data = core.get_biome_data(pos)
 	if data and data.heat then
 		return data.heat < 0.15
@@ -409,6 +416,12 @@ end
 
 function mcl_biome_dispatch.is_position_arid(name, pos)
 	if not name then return false end
+	if not pos then
+		-- Infer aridness from biome name when no pos given.
+		local lname = name:lower()
+		return lname:find("desert") or lname:find("savanna") or lname:find("badlands")
+			or lname:find("mesa")
+	end
 	local data = core.get_biome_data(pos)
 	if data and data.humidity then
 		return data.humidity < -0.15

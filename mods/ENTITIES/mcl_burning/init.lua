@@ -24,8 +24,8 @@ mcl_player.register_globalstep(function(player, dtime)
 		local nodes = mcl_burning.get_touching_nodes(player, {"group:puts_out_fire", "group:set_on_fire"}, storage)
 		local burn_time = 0
 
-		for _, pos in pairs(nodes) do
-			local node = core.get_node(pos)
+	for _, pos in pairs(nodes) do
+		local node = core.get_node(pos, player:get_dimension())
 			if core.get_item_group(node.name, "puts_out_fire") > 0 then
 				burn_time = 0
 				break

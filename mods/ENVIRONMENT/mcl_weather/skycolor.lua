@@ -158,9 +158,16 @@ mcl_weather.skycolor = {
 		players = mcl_weather.skycolor.utils.get_players(players)
 		for _, player in ipairs(players) do
 			local pos = player:get_pos()
-			local dim = mcl_worlds.pos_to_dimension(pos)
+			local dim = player:get_dimension()
+			-- Check the dimension's weather policy (declared via
+			-- register_dimension's `weather` field). "none" = no weather,
+			-- engine sky is final. Anything else = Lua weather may modify.
+			local dim_def = core.get_dimension_def(dim)
+			if dim_def and dim_def.weather == "none" then
+				goto next_player
+			end
 			local has_weather = (mcl_worlds.has_weather(pos) and (mcl_weather.state =="rain" or mcl_weather.state == "thunder") and mcl_weather.has_snow(pos)) or ((mcl_weather.state =="rain" or mcl_weather.state == "thunder") and mcl_weather.has_rain(pos))
-			local checkname = core.get_node(vector.new(pos.x,pos.y+1.5,pos.z)).name
+			local checkname = core.get_node(vector.new(pos.x,pos.y+1.5,pos.z), dim).name
 			if core.get_item_group(checkname, "water") ~= 0 then
 				local water_color = "#3F76E4"
 				if checkname == "mclx_core:river_water_source"
@@ -290,9 +297,10 @@ mcl_weather.skycolor = {
 				player:set_sun({visible = false, sunrise_visible = false})
 				player:set_moon({visible = false})
 				player:set_stars({visible = false})
+				end
 			end
-		end
-	end,
+			::next_player::
+		end,
 
 	-- Returns current layer color in {r, g, b} format
 	get_sky_layer_color = function(timeofday)

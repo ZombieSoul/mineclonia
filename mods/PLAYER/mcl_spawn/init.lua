@@ -3,6 +3,45 @@ mcl_spawn = {}
 local S = core.get_translator(core.get_current_modname())
 local start_pos = mcl_biome_dispatch.get_spawn_point_2d ()
 
+-- Find the surface Y at a given (x, z) by scanning downward from above.
+-- Returns nil for water columns (so the caller can search for dry land).
+local function find_surface_y(x, z, dim)
+	-- Generate the column first so we're not reading "ignore"
+	core.load_area({x=x, y=0, z=z}, nil, dim)
+	for y = 200, -200, -1 do
+		local node = core.get_node_or_nil({x=x, y=y, z=z}, dim)
+		if not node or node.name == "ignore" then
+			-- skip ungenerated
+		elseif node.name == "air" or node.name == "mcl_core:water_source" then
+			-- air or water: keep scanning down
+		else
+			-- Found solid ground
+			local below = core.get_node_or_nil({x=x, y=y-1, z=z}, dim)
+			if below and below.name == "mcl_core:water_source" then
+				return nil  -- one block of ground over water = not safe
+			end
+			return y + 1
+		end
+	end
+	return nil
+end
+
+-- Search outward from a point in a spiral to find dry land suitable for spawn.
+local function find_spawn_pos_2d(center_x, center_z, dim, max_radius)
+	for r = 0, max_radius or 64 do
+		for angle = 0, 6.283, 0.3 do
+			local x = math.floor(center_x + r * math.cos(angle))
+			local z = math.floor(center_z + r * math.sin(angle))
+			local y = find_surface_y(x, z, dim)
+			if y then
+				return {x = x, y = y, z = z}
+			end
+		end
+	end
+	-- Fallback: return center with a high Y (the Y-drop in spawn() will handle it)
+	return {x = center_x, y = 64, z = center_z}
+end
+
 -- Bed spawning offsets
 local node_search_list =
 	{
@@ -71,7 +110,10 @@ function mcl_spawn.get_world_spawn_pos (obj)
 	if mcl_biome_dispatch.use_detailed_spawning_mechanics () then
 		return mcl_biome_dispatch.next_respawn_position (obj), 0
 	end
-	return start_pos, false
+	-- Search outward from the spawn point for dry land with a valid surface.
+	-- This handles the case where the default spawn {0,0} is in water.
+	local dim = obj and obj:get_dimension() or "overworld"
+	return find_spawn_pos_2d(start_pos.x, start_pos.z, dim), false
 end
 
 -- Returns a spawn position of player.

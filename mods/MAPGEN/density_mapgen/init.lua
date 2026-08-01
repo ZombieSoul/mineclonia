@@ -191,75 +191,75 @@ minetest.register_dimension("overworld", {
 	feature_zones = {
 		{
 			name = "trees",
-			where = { type = "constant", value = 1.0 }, -- fires everywhere
-			probability = 0.04,    -- ~1 in 25 surface columns get a tree
-			},
-			{
-				name = "desert_well",
-				where = { type = "constant", value = 1.0 },
-				probability = 0.02,    -- ~1 in 50 surface columns in desert/beach
-			},
-			{
-				name = "desert_temple",
-				where = { type = "constant", value = 1.0 },
-				probability = 0.003,   -- rare, ~1 per 5 chunks of desert
-			},
-			{
-				name = "ruined_portal",
-				where = { type = "constant", value = 1.0 },
-				probability = 0.005,   -- scattered across all biomes
-			},
-			{
-				name = "igloo",
-				where = { type = "constant", value = 1.0 },
-				probability = 0.003,   -- snowy biomes only
-			},
-			{
-				name = "shipwreck",
-				where = { type = "constant", value = 1.0 },
-				probability = 0.003,   -- beach/ocean biomes
-			},
-			{
-				name = "village",
-				where = { type = "constant", value = 1.0 },
-				probability = 0.0015,  -- rare, ~1 per 10 chunks
-			},
-			{
-				name = "ocean_monument",
-				where = { type = "constant", value = 1.0 },
-				probability = 0.002,  -- rare, ocean biomes only
-			},
-			{
-				name = "jungle_temple",
-				where = { type = "constant", value = 1.0 },
-				probability = 0.003,  -- jungle biome only
-			},
-			{
-				name = "swamp_hut",
-				where = { type = "constant", value = 1.0 },
-				probability = 0.003,  -- swamp biome only
-			},
-			{
-				name = "pillager_outpost",
-				where = { type = "constant", value = 1.0 },
-				probability = 0.001,  -- rare, any grass biome
-			},
-			{
-				name = "woodland_mansion",
-				where = { type = "constant", value = 1.0 },
-				probability = 0.0005, -- very rare
-			},
-			{
-				name = "ocean_ruins",
-				where = { type = "constant", value = 1.0 },
-				probability = 0.004,  -- ocean/beach
-			},
-			{
-				name = "buried_treasure",
-				where = { type = "constant", value = 1.0 },
-				probability = 0.002,  -- beach, underground
-			},
+			where = { type = "constant", value = 1.0 },
+			probability = 0.04,    -- ~1 in 25 surface columns
 		},
+		{
+			name = "desert_well",
+			where = { type = "constant", value = 1.0 },
+			probability = 0.01,    -- MC: structure-like feature, uncommon
+		},
+		{
+			name = "desert_temple",
+			where = { type = "constant", value = 1.0 },
+			probability = 0.002,   -- MC spacing=32, desert only
+		},
+		{
+			name = "ruined_portal",
+			where = { type = "constant", value = 1.0 },
+			probability = 0.003,   -- MC spacing=40, all biomes
+		},
+		{
+			name = "igloo",
+			where = { type = "constant", value = 1.0 },
+			probability = 0.001,   -- MC spacing=32, snowy only
+		},
+		{
+			name = "shipwreck",
+			where = { type = "constant", value = 1.0 },
+			probability = 0.002,   -- MC spacing=24, beach only
+		},
+		{
+			name = "village",
+			where = { type = "constant", value = 1.0 },
+			probability = 0.0005,  -- MC spacing=34, grass biomes
+		},
+		{
+			name = "ocean_monument",
+			where = { type = "constant", value = 1.0 },
+			probability = 0.001,   -- MC spacing=32, deep ocean only
+		},
+		{
+			name = "jungle_temple",
+			where = { type = "constant", value = 1.0 },
+			probability = 0.002,   -- MC spacing=32, jungle only
+		},
+		{
+			name = "swamp_hut",
+			where = { type = "constant", value = 1.0 },
+			probability = 0.002,   -- MC spacing=32, swamp only
+		},
+		{
+			name = "pillager_outpost",
+			where = { type = "constant", value = 1.0 },
+			probability = 0.0008,  -- MC spacing=32, grass biomes
+		},
+		{
+			name = "woodland_mansion",
+			where = { type = "constant", value = 1.0 },
+			probability = 0.0003,  -- MC spacing=80, very rare
+		},
+		{
+			name = "ocean_ruins",
+			where = { type = "constant", value = 1.0 },
+			probability = 0.003,   -- MC spacing=20, ocean only
+		},
+		{
+			name = "buried_treasure",
+			where = { type = "constant", value = 1.0 },
+			probability = 0.004,   -- MC spacing=1, beach only
+		},
+	},
 	density = {
 		type = "subtract",
 		-- terrain: solid below a bumpy surface line
@@ -358,22 +358,22 @@ minetest.register_dimension("nether", {
 		},
 	},
 	-- Nether fortresses: rare structures with blaze spawners + nether brick
-	-- corridors. Probability tuned so ~1 fortress per 15-20 chunks.
+	-- corridors. MC fortress spacing=27, bastion spacing=27.
 	feature_zones = {
 		{
 			name = "nether_fortress",
 			where = { type = "constant", value = 1.0 },
-			probability = 0.0008,
+			probability = 0.0008,  -- MC spacing=27
 		},
 		{
 			name = "bastion_remnant",
 			where = { type = "constant", value = 1.0 },
-			probability = 0.0006,
+			probability = 0.0006,  -- MC spacing=27, shares with fortress
 		},
 		{
 			name = "nether_fossil",
 			where = { type = "constant", value = 1.0 },
-			probability = 0.003,
+			probability = 0.003,   -- MC spacing=2 (soul sand valley)
 		},
 	},
 })
@@ -443,12 +443,12 @@ minetest.register_dimension("end", {
 			},
 		},
 		-- End cities: rare structures on end stone islands with purpur
-		-- architecture, end rods, and loot. Houses elytra/shulker shells.
+		-- architecture, end rods, and loot. MC spacing=20.
 		feature_zones = {
 			{
 				name = "end_city",
 				where = { type = "constant", value = 1.0 },
-				probability = 0.01,
+				probability = 0.005,  -- MC spacing=20, end only
 			},
 		},
 	})

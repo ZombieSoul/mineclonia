@@ -1227,8 +1227,8 @@ core.register_on_generated(function(genvm, minp, maxp, blockseed)
 	end
 
 	-- Stronghold: very rare, deep underground.
-	-- ~1 stronghold per 48 chunks. Searches for stone in the chunk.
-	if minp.y <= 0 and pr:next(1, 48) == 1 then
+	-- MC: 128 total in concentric rings. ~1 per 100 mapgen chunks.
+	if minp.y <= 0 and pr:next(1, 100) == 1 then
 		local cx = math.floor((minp.x + maxp.x) / 2)
 		local cz = math.floor((minp.z + maxp.z) / 2)
 		local cy = nil
@@ -1244,8 +1244,8 @@ core.register_on_generated(function(genvm, minp, maxp, blockseed)
 		end
 	end
 
-	-- Mineshaft: uncommon underground tunnels (~1 per 16 chunks)
-	if minp.y <= 0 and pr:next(1, 16) == 1 then
+	-- Mineshaft: MC spacing=1 (very common). ~25% per underground chunk.
+	if minp.y <= 0 and pr:next(1, 4) == 1 then
 		local cx = math.floor((minp.x + maxp.x) / 2)
 		local cz = math.floor((minp.z + maxp.z) / 2)
 		local cy = nil
@@ -1261,8 +1261,8 @@ core.register_on_generated(function(genvm, minp, maxp, blockseed)
 		end
 	end
 
-	-- Ancient city: extremely rare, deepest underground (~1 per 200 chunks)
-	if minp.y <= 0 and pr:next(1, 200) == 1 then
+	-- Ancient city: MC spacing=24. ~1 per 115 mapgen chunks.
+	if minp.y <= 0 and pr:next(1, 115) == 1 then
 		local cx = math.floor((minp.x + maxp.x) / 2)
 		local cz = math.floor((minp.z + maxp.z) / 2)
 		local cy = nil
@@ -1278,8 +1278,8 @@ core.register_on_generated(function(genvm, minp, maxp, blockseed)
 		end
 	end
 
-	-- Fossil: buried bone structures underground (~1 per 32 chunks)
-	if minp.y <= 0 and pr:next(1, 32) == 1 then
+	-- Fossil: MC spacing=2 (common in desert/swamp). ~50% per underground chunk.
+	if minp.y <= 0 and pr:next(1, 2) == 1 then
 		local cx = math.floor((minp.x + maxp.x) / 2)
 		local cz = math.floor((minp.z + maxp.z) / 2)
 		local cy = nil
@@ -1295,8 +1295,8 @@ core.register_on_generated(function(genvm, minp, maxp, blockseed)
 		end
 	end
 
-	-- Trail ruins: buried gravel/stone remnants (~1 per 48 chunks)
-	if minp.y > 0 and pr:next(1, 48) == 1 then
+	-- Trail ruins: MC spacing=34. ~1 per 230 surface chunks.
+	if minp.y > 0 and pr:next(1, 230) == 1 then
 		local cx = math.floor((minp.x + maxp.x) / 2)
 		local cz = math.floor((minp.z + maxp.z) / 2)
 		-- find surface
@@ -1310,8 +1310,8 @@ core.register_on_generated(function(genvm, minp, maxp, blockseed)
 		end
 	end
 
-	-- Trial chambers: deep underground with copper grates (~1 per 64 chunks)
-	if minp.y <= 0 and pr:next(1, 64) == 1 then
+	-- Trial chambers: MC spacing=34. ~1 per 230 underground chunks.
+	if minp.y <= 0 and pr:next(1, 230) == 1 then
 		local cx = math.floor((minp.x + maxp.x) / 2)
 		local cz = math.floor((minp.z + maxp.z) / 2)
 		local cy = nil

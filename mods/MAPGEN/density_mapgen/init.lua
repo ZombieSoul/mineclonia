@@ -170,7 +170,7 @@ minetest.register_dimension("overworld", {
 		{
 			name = "desert_well",
 			where = { type = "constant", value = 1.0 },
-			probability = 0.001,   -- ~1 in 1000 surface columns (very rare)
+			probability = 0.02,    -- ~1 in 50 surface columns in desert/beach
 		},
 	},
 	density = {

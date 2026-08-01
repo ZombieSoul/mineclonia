@@ -7,6 +7,7 @@ core.register_alias("mapgen_stone", "mcl_core:stone")
 core.register_alias("mapgen_water_source", "mcl_core:water_source")
 core.register_alias("mapgen_river_water_source", "mclx_core:river_water_source")
 core.register_alias("mapgen_lava_source", "mcl_nether:nether_lava_source")
+core.register_alias("mapgen_cobble", "mcl_core:cobble")
 
 -- CRITICAL: The overworld (dim 0) is created from map_meta.txt BEFORE any
 -- mod loads. If map_meta.txt doesn't say mg_name=density, the overworld

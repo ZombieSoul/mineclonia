@@ -167,6 +167,11 @@ minetest.register_dimension("overworld", {
 			where = { type = "constant", value = 1.0 }, -- fires everywhere
 			probability = 0.04,    -- ~1 in 25 surface columns get a tree
 		},
+		{
+			name = "desert_well",
+			where = { type = "constant", value = 1.0 },
+			probability = 0.001,   -- ~1 in 1000 surface columns (very rare)
+		},
 	},
 	density = {
 		type = "subtract",
@@ -517,6 +522,49 @@ minetest.register_decoration({
 	biomes = {"end_barrens"},
 	fill_ratio = 0.01, height = 3, height_max = 4,
 })
+
+----------------------------------------------------------------------
+-- Tree variety via schematic decorations (single-chunk, safe).
+-- These use the .mts files shipped with mcl_core/mcl_mangrove/etc.
+----------------------------------------------------------------------
+local mcl_core_modpath = core.get_modpath("mcl_core")
+
+-- Jungle trees: savanna biome (we don't have a jungle biome yet, but
+-- acacia and jungle trees add visual variety to savanna/desert edges)
+minetest.register_decoration({
+	deco_type = "schematic",
+	schematic = mcl_core_modpath .. "/schematics/mcl_core_jungle_tree.mts",
+	place_on = {"mcl_core:coarse_dirt"},
+	biomes = {"savanna"},
+	fill_ratio = 0.005,
+	flags = "place_center_x, place_center_z",
+	rotation = "random",
+})
+
+-- Acacia trees: savanna
+minetest.register_decoration({
+	deco_type = "schematic",
+	schematic = mcl_core_modpath .. "/schematics/mcl_core_acacia_1.mts",
+	place_on = {"mcl_core:coarse_dirt"},
+	biomes = {"savanna"},
+	fill_ratio = 0.01,
+	flags = "place_center_x, place_center_z",
+	rotation = "random",
+})
+
+-- Huge mushrooms: forest (rare, adds Minecraft-like variety)
+local mcl_mushrooms_modpath = core.get_modpath("mcl_mushrooms")
+if mcl_mushrooms_modpath then
+	minetest.register_decoration({
+		deco_type = "schematic",
+		schematic = mcl_mushrooms_modpath .. "/schematics/mcl_mushrooms_huge_red.mts",
+		place_on = {"mcl_core:dirt_with_grass"},
+		biomes = {"forest"},
+		fill_ratio = 0.002,
+		flags = "place_center_x, place_center_z",
+		rotation = "random",
+	})
+end
 
 -- Register the mapgen-env script for feature placement callback
 -- (trees, structures, etc. via register_on_feature_placement)

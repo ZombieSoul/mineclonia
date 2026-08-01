@@ -166,13 +166,23 @@ minetest.register_dimension("overworld", {
 			name = "trees",
 			where = { type = "constant", value = 1.0 }, -- fires everywhere
 			probability = 0.04,    -- ~1 in 25 surface columns get a tree
+			},
+			{
+				name = "desert_well",
+				where = { type = "constant", value = 1.0 },
+				probability = 0.02,    -- ~1 in 50 surface columns in desert/beach
+			},
+			{
+				name = "desert_temple",
+				where = { type = "constant", value = 1.0 },
+				probability = 0.003,   -- rare, ~1 per 5 chunks of desert
+			},
+			{
+				name = "ruined_portal",
+				where = { type = "constant", value = 1.0 },
+				probability = 0.005,   -- scattered across all biomes
+			},
 		},
-		{
-			name = "desert_well",
-			where = { type = "constant", value = 1.0 },
-			probability = 0.02,    -- ~1 in 50 surface columns in desert/beach
-		},
-	},
 	density = {
 		type = "subtract",
 		-- terrain: solid below a bumpy surface line
@@ -271,12 +281,12 @@ minetest.register_dimension("nether", {
 		},
 	},
 	-- Nether fortresses: rare structures with blaze spawners + nether brick
-	-- corridors. Fires on ~1 in 200 surface columns in the nether.
+	-- corridors. Probability tuned so ~1 fortress per 15-20 chunks.
 	feature_zones = {
 		{
 			name = "nether_fortress",
 			where = { type = "constant", value = 1.0 },
-			probability = 0.005,
+			probability = 0.0008,
 		},
 	},
 })
@@ -607,7 +617,7 @@ local loot_items = {
 minetest.register_abm({
 	label = "Fill dungeon chests",
 	nodenames = {"mcl_chests:chest"},
-	neighbors = {"mcl_core:cobble"},
+	neighbors = {"mcl_core:cobble", "mcl_core:sandstone"},
 	interval = 1,
 	chance = 1,
 	catch_up = false,

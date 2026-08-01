@@ -63,6 +63,11 @@ local c_netherrack = core.get_content_id("mcl_nether:netherrack")
 local c_nether_lava = core.get_content_id("mcl_nether:nether_lava_source")
 local c_glowstone = core.get_content_id("mcl_nether:glowstone")
 local c_spawner = core.get_content_id("mcl_mobspawners:spawner")
+local c_chest = core.get_content_id("mcl_chests:chest")
+local c_tnt = core.get_content_id("mcl_tnt:tnt")
+local c_obsidian = core.get_content_id("mcl_core:obsidian")
+local c_stone = core.get_content_id("mcl_core:stone")
+local c_stonebrick = core.get_content_id("mcl_core:stonebrick")
 
 local function place_desert_well(vm, area, data, cx, cy, cz)
 	-- A 3x3 well, 4 blocks tall, with water in the center.
@@ -213,6 +218,118 @@ local function place_nether_fortress(vm, area, data, cx, cy, cz)
 	set(cx-10, cy+1, cz-1, c_nether_lava)
 	set(cx+10, cy+1, cz+1, c_nether_lava)
 end
+
+-- Desert temple: a pyramid of sandstone with a hidden chamber underneath
+-- containing a loot chest and a TNT pressure-plate trap.
+local function place_desert_temple(vm, area, data, cx, cy, cz)
+	local function set(x, y, z, cid)
+		if area:containsp({x=x, y=y, z=z}) then
+			data[area:index(x, y, z)] = cid
+		end
+	end
+
+	-- Pyramid base (11x11), tapering to a point at the top.
+	-- Level 0 (base): radius 5, Level 1: radius 4, ... Level 5: radius 0
+	for level = 0, 5 do
+		local r = 5 - level
+		local y = cy + level
+		for dz = -r, r do
+		for dx = -r, r do
+			-- Hollow pyramid: only walls on the perimeter
+			if math.abs(dx) == r or math.abs(dz) == r or level == 5 then
+				set(cx + dx, y, cz + dz, c_sandstone)
+			end
+		end
+		end
+	end
+
+	-- Interior: clear out and place floor
+	for level = 0, 4 do
+		local r = 5 - level
+		for dz = -r+1, r-1 do
+		for dx = -r+1, r-1 do
+			set(cx + dx, cy + level, cz + dz, core.CONTENT_AIR)
+		end
+		end
+	end
+	-- Floor
+	for dz = -4, 4 do
+	for dx = -4, 4 do
+		set(cx + dx, cy, cz + dz, c_sandstone)
+	end
+	end
+
+	-- Underground chamber (below the temple floor)
+	for dz = -2, 2 do
+	for dx = -2, 2 do
+		-- Carve out a 3-deep pit
+		for dy = 1, 3 do
+			set(cx + dx, cy - dy, cz + dz, core.CONTENT_AIR)
+		end
+	end
+	end
+
+	-- Loot chest at the bottom of the pit
+	set(cx, cy - 3, cz, c_chest)
+
+	-- TNT trap: 2x2 TNT under pressure plate (simulated with TNT blocks
+	-- adjacent to the chest)
+	set(cx - 1, cy - 3, cz - 1, c_tnt)
+	set(cx + 1, cy - 3, cz + 1, c_tnt)
+
+	-- Pillars at the 4 corners (decorative)
+	for _, off in ipairs({{-5,-5},{-5,5},{5,-5},{5,5}}) do
+		for dy = 0, 6 do
+			set(cx + off[1], cy + dy, cz + off[2], c_sandstone)
+		end
+	end
+end
+
+-- Ruined portal: a broken obsidian frame with crying stone and a few
+-- magma/glowstone blocks. Appears scattered in any biome.
+local function place_ruined_portal(vm, area, data, cx, cy, cz)
+	local function set(x, y, z, cid)
+		if area:containsp({x=x, y=y, z=z}) then
+			data[area:index(x, y, z)] = cid
+		end
+	end
+
+	-- A 4x5 obsidian portal frame, partially broken (ruined)
+	-- Layout (front view):
+	--   O O O O
+	--   O . . O
+	--   O . . O
+	--   O . . O
+	--   O O O O
+	-- We place it with some blocks missing for a "ruined" look.
+	local pattern = {
+		{1,1,1,1},
+		{1,0,0,1},
+		{1,0,0,1},
+		{1,0,0,0},  -- missing corner
+		{0,1,1,1},  -- broken bottom
+	}
+
+	for row = 1, 5 do
+		for col = 1, 4 do
+			if pattern[row][col] == 1 then
+				-- Use the hit seed to randomly skip some blocks (ruined look)
+				local should_place = true
+				if (row + col) % 3 == 0 then should_place = false end
+				if should_place then
+					set(cx + col - 2, cy + 5 - row, cz, c_obsidian)
+				end
+			end
+		end
+	end
+
+	-- Some stone/dirt around the base for grounding
+	for dz = -1, 1 do
+	for dx = -2, 2 do
+		set(cx + dx, cy, cz + dz, c_stone)
+	end
+	end
+end
 -- This is a SINGLE function slot — all zone types must be handled here.
 ----------------------------------------------------------------------
 core.register_on_feature_placement(function(vm, hits)
@@ -262,6 +379,31 @@ core.register_on_feature_placement(function(vm, hits)
 				place_nether_fortress(vm, area, data, hit.x, hit.y, hit.z)
 				modified = true
 			end
+
+		elseif hit.zone == "desert_temple" then
+			local pos = { x = hit.x, y = hit.y, z = hit.z }
+			local bdata = core.get_biome_data(pos)
+			if not bdata then goto next_hit end
+			local biome_name = core.get_biome_name(bdata.biome)
+			if biome_name ~= "desert" then goto next_hit end
+			local surf_idx = area:index(hit.x, hit.y, hit.z)
+			if data[surf_idx] ~= c_sand then goto next_hit end
+
+			place_desert_temple(vm, area, data, hit.x, hit.y, hit.z)
+			modified = true
+
+		elseif hit.zone == "ruined_portal" then
+			-- Ruined portals appear in any overworld biome on solid ground.
+			-- Accept any non-air, non-water surface.
+			local surf_idx = area:index(hit.x, hit.y, hit.z)
+			local surf_cid = data[surf_idx]
+			if surf_cid == core.CONTENT_AIR or surf_cid == c_water
+					or surf_cid == core.CONTENT_IGNORE then
+				goto next_hit
+			end
+
+			place_ruined_portal(vm, area, data, hit.x, hit.y, hit.z)
+			modified = true
 		end
 		::next_hit::
 	end

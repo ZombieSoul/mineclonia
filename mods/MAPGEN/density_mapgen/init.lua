@@ -388,6 +388,26 @@ reg_ore("mcl_nether:quartz_ore",
 	{ wherein = "mcl_nether:netherrack", y_max = 128, y_min = 0,
 	  clust_scarcity = 2000, clust_num_ores = 5, clust_size = 3 })
 
+-- Nether glowstone: scattered blobs in netherrack (light source)
+reg_ore("mcl_nether:glowstone",
+	{ wherein = "mcl_nether:netherrack", y_max = 128, y_min = 0,
+	  clust_scarcity = 1800, clust_num_ores = 8, clust_size = 4 })
+
+-- Nether magma blocks: deep patches
+reg_ore("mcl_nether:magma",
+	{ wherein = "mcl_nether:netherrack", y_max = 32, y_min = 0,
+	  clust_scarcity = 2500, clust_num_ores = 6, clust_size = 3 })
+
+-- Nether lava pockets: dangerous but atmospheric
+reg_ore("mcl_nether:nether_lava_source",
+	{ wherein = "mcl_nether:netherrack", y_max = 48, y_min = 0,
+	  clust_scarcity = 3000, clust_num_ores = 10, clust_size = 4 })
+
+-- Ancient debris: extremely rare, deep in nether
+reg_ore("mcl_nether:ancient_debris",
+	{ wherein = "mcl_nether:netherrack", y_max = 32, y_min = 0,
+	  clust_scarcity = 15000, clust_num_ores = 2, clust_size = 1 })
+
 ----------------------------------------------------------------------
 -- Surface decorations (flowers, grass, etc.)
 -- Standard register_decoration — the density mapgen calls placeAllDecos
@@ -485,6 +505,14 @@ minetest.register_decoration({
 	place_on = {"mcl_core:water_source"},
 	biomes = {"beach", "plains"},
 	fill_ratio = 0.05, height = 1,
+})
+
+-- Chorus plants: sparse on end stone islands (End dimension)
+minetest.register_decoration({
+	deco_type = "simple", decoration = "mcl_end:chorus_plant",
+	place_on = {"mcl_end:end_stone"},
+	biomes = {"end_barrens"},
+	fill_ratio = 0.01, height = 3, height_max = 4,
 })
 
 -- Register the mapgen-env script for feature placement callback

@@ -229,6 +229,36 @@ minetest.register_dimension("overworld", {
 				where = { type = "constant", value = 1.0 },
 				probability = 0.002,  -- rare, ocean biomes only
 			},
+			{
+				name = "jungle_temple",
+				where = { type = "constant", value = 1.0 },
+				probability = 0.003,  -- jungle biome only
+			},
+			{
+				name = "swamp_hut",
+				where = { type = "constant", value = 1.0 },
+				probability = 0.003,  -- swamp biome only
+			},
+			{
+				name = "pillager_outpost",
+				where = { type = "constant", value = 1.0 },
+				probability = 0.001,  -- rare, any grass biome
+			},
+			{
+				name = "woodland_mansion",
+				where = { type = "constant", value = 1.0 },
+				probability = 0.0005, -- very rare
+			},
+			{
+				name = "ocean_ruins",
+				where = { type = "constant", value = 1.0 },
+				probability = 0.004,  -- ocean/beach
+			},
+			{
+				name = "buried_treasure",
+				where = { type = "constant", value = 1.0 },
+				probability = 0.002,  -- beach, underground
+			},
 		},
 	density = {
 		type = "subtract",
@@ -334,6 +364,16 @@ minetest.register_dimension("nether", {
 			name = "nether_fortress",
 			where = { type = "constant", value = 1.0 },
 			probability = 0.0008,
+		},
+		{
+			name = "bastion_remnant",
+			where = { type = "constant", value = 1.0 },
+			probability = 0.0006,
+		},
+		{
+			name = "nether_fossil",
+			where = { type = "constant", value = 1.0 },
+			probability = 0.003,
 		},
 	},
 })

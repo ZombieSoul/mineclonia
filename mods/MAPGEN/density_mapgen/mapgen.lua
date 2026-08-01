@@ -94,6 +94,16 @@ local c_end_stone = core.get_content_id("mcl_end:end_stone")
 local c_purpur = core.get_content_id("mcl_end:purpur_block")
 local c_purpur_pillar = core.get_content_id("mcl_end:purpur_pillar")
 local c_end_rod = core.get_content_id("mcl_end:end_rod")
+local c_mossycobble = core.get_content_id("mcl_core:mossycobble")
+local c_bone_block = core.get_content_id("mcl_core:bone_block")
+local c_gravel = core.get_content_id("mcl_core:gravel")
+local c_dark_oak_wood = core.get_content_id("mcl_trees:wood_dark_oak")
+local c_dark_oak_log = core.get_content_id("mcl_trees:tree_dark_oak")
+local c_spruce_log = core.get_content_id("mcl_trees:tree_spruce")
+local c_blackstone = core.get_content_id("mcl_blackstone:blackstone")
+local c_basalt = core.get_content_id("mcl_blackstone:basalt")
+local c_copper_grate = core.get_content_id("mcl_copper:block_grate")
+local c_trial_spawner = core.get_content_id("mcl_trial_spawners:trialspawner")
 
 local function place_desert_well(vm, area, data, cx, cy, cz)
 	-- A 3x3 well, 4 blocks tall, with water in the center.
@@ -780,7 +790,234 @@ local function place_end_city(vm, area, data, cx, cy, cz)
 	-- Bridge between towers
 	fill(cx+3, cy+4, cz, bx-3, cy+4, cz, c_purpur)
 end
--- This is a SINGLE function slot — all zone types must be handled here.
+
+-- Jungle temple: mossy cobble structure with dispenser traps and chests.
+local function place_jungle_temple(vm, area, data, cx, cy, cz)
+	local function set(x,y,z,cid) if area:containsp({x=x,y=y,z=z}) then data[area:index(x,y,z)]=cid end end
+	local function fill(x1,y1,z1,x2,y2,z2,cid) for z=z1,z2 do for y=y1,y2 do for x=x1,x2 do set(x,y,z,cid) end end end end
+	fill(cx-5,cy,cz-5,cx+5,cy,cz+5, c_mossycobble) -- floor
+	fill(cx-5,cy+1,cz-5,cx+5,cy+4,cz+5, core.CONTENT_AIR) -- clear
+	for y=1,4 do -- walls
+		for dz=-5,5 do set(cx-5,cy+y,cz+dz,c_mossycobble); set(cx+5,cy+y,cz+dz,c_mossycobble) end
+		for dx=-5,5 do set(cx+dx,cy+y,cz-5,c_mossycobble); set(cx+dx,cy+y,cz+5,c_mossycobble) end
+	end
+	fill(cx-6,cy+5,cz-6,cx+6,cy+5,cz+6,c_mossycobble) -- roof
+	set(cx,cy+1,cz+5,core.CONTENT_AIR); set(cx,cy+2,cz+5,core.CONTENT_AIR) -- doorway
+	set(cx-4,cy+1,cz-4,c_chest); set(cx+4,cy+1,cz+4,c_chest) -- chests
+	set(cx,cy+4,cz,c_torch)
+end
+
+-- Swamp hut: small wooden hut on stilts over water.
+local function place_swamp_hut(vm, area, data, cx, cy, cz)
+	local function set(x,y,z,cid) if area:containsp({x=x,y=y,z=z}) then data[area:index(x,y,z)]=cid end end
+	local function fill(x1,y1,z1,x2,y2,z2,cid) for z=z1,z2 do for y=y1,y2 do for x=x1,x2 do set(x,y,z,cid) end end end end
+	-- stilts
+	for _,off in ipairs({{-2,-2},{-2,2},{2,-2},{2,2}}) do
+		for dy=-2,0 do set(cx+off[1],cy+dy,cz+off[2],c_spruce_log) end
+	end
+	-- floor
+	fill(cx-2,cy+1,cz-2,cx+2,cy+1,cz+2,c_spruce_log)
+	fill(cx-2,cy+2,cz-2,cx+2,cy+3,cz+2,core.CONTENT_AIR)
+	-- walls
+	for y=2,3 do
+		for dz=-2,2 do set(cx-2,cy+y,cz+dz,c_oak_wood); set(cx+2,cy+y,cz+dz,c_oak_wood) end
+		for dx=-2,2 do set(cx+dx,cy+y,cz-2,c_oak_wood); set(cx+dx,cy+y,cz+2,c_oak_wood) end
+	end
+	fill(cx-3,cy+4,cz-3,cx+3,cy+4,cz+3,c_oak_wood) -- roof
+	-- door + window
+	set(cx,cy+2,cz+2,core.CONTENT_AIR)
+	set(cx-2,cy+3,cz,c_glass)
+	-- witch spawner
+	set(cx,cy+2,cz,c_spawner)
+end
+
+-- Pillager outpost: tall dark oak watchtower.
+local function place_pillager_outpost(vm, area, data, cx, cy, cz)
+	local function set(x,y,z,cid) if area:containsp({x=x,y=y,z=z}) then data[area:index(x,y,z)]=cid end end
+	local function fill(x1,y1,z1,x2,y2,z2,cid) for z=z1,z2 do for y=y1,y2 do for x=x1,x2 do set(x,y,z,cid) end end end end
+	-- base platform
+	fill(cx-3,cy,cz-3,cx+3,cy,cz+3,c_dark_oak_wood)
+	-- tower: 4x4, 12 blocks tall
+	fill(cx-2,cy+1,cz-2,cx+2,cy+12,cz+2,core.CONTENT_AIR)
+	for y=1,12 do
+		for dz=-2,2 do set(cx-3,cy+y,cz+dz,c_dark_oak_wood); set(cx+3,cy+y,cz+dz,c_dark_oak_wood) end
+		for dx=-2,2 do set(cx+dx,cy+y,cz-3,c_dark_oak_wood); set(cx+dx,cy+y,cz+3,c_dark_oak_wood) end
+	end
+	fill(cx-3,cy+1,cz-3,cx+3,cy+1,cz+3,c_dark_oak_wood) -- floor
+	fill(cx-4,cy+13,cz-4,cx+4,cy+13,cz+4,c_dark_oak_wood) -- roof
+	-- windows
+	for y=4,10,3 do set(cx,cy+y,cz+3,c_glass); set(cx,cy+y,cz-3,c_glass) end
+	-- pillager spawner at top
+	set(cx,cy+12,cz,c_spawner)
+	-- chest
+	set(cx-2,cy+2,cz-2,c_chest)
+end
+
+-- Woodland mansion: large dark oak structure.
+local function place_woodland_mansion(vm, area, data, cx, cy, cz)
+	local function set(x,y,z,cid) if area:containsp({x=x,y=y,z=z}) then data[area:index(x,y,z)]=cid end end
+	local function fill(x1,y1,z1,x2,y2,z2,cid) for z=z1,z2 do for y=y1,y2 do for x=x1,x2 do set(x,y,z,cid) end end end end
+	-- Main hall: 20x8x12
+	fill(cx-10,cy,cz-6,cx+10,cy,cz+6,c_dark_oak_wood) -- floor
+	fill(cx-10,cy+1,cz-6,cx+10,cy+8,cz+6,core.CONTENT_AIR) -- clear
+	-- walls
+	for y=1,8 do
+		for dz=-6,6 do set(cx-10,cy+y,cz+dz,c_dark_oak_wood); set(cx+10,cy+y,cz+dz,c_dark_oak_wood) end
+		for dx=-10,10 do set(cx+dx,cy+y,cz-6,c_dark_oak_wood); set(cx+dx,cy+y,cz+6,c_dark_oak_wood) end
+	end
+	fill(cx-11,cy+9,cz-7,cx+11,cy+9,cz+7,c_dark_oak_wood) -- roof
+	-- door
+	set(cx,cy+1,cz+6,core.CONTENT_AIR); set(cx,cy+2,cz+6,core.CONTENT_AIR)
+	-- windows
+	for _,dx in ipairs({-8,-4,4,8}) do set(cx+dx,cy+3,cz+6,c_glass); set(cx+dx,cy+3,cz-6,c_glass) end
+	-- interior pillars
+	for _,off in ipairs({{-7,-3},{-7,3},{7,-3},{7,3}}) do
+		for dy=1,7 do set(cx+off[1],cy+dy,cz+off[2],c_dark_oak_log) end
+	end
+	-- evoker spawner + chests
+	set(cx,cy+1,cz,c_spawner)
+	set(cx-9,cy+1,cz-5,c_chest); set(cx+9,cy+1,cz+5,c_chest)
+	set(cx-9,cy+1,cz+5,c_chest); set(cx+9,cy+1,cz-5,c_chest)
+end
+
+-- Ocean ruins: small cluster of mossy stone/sandstone blocks underwater.
+local function place_ocean_ruins(vm, area, data, cx, cy, cz)
+	local function set(x,y,z,cid) if area:containsp({x=x,y=y,z=z}) then data[area:index(x,y,z)]=cid end end
+	-- Random scatter of blocks
+	for _ = 1, 20 do
+		local dx = math.random(-4, 4)
+		local dz = math.random(-4, 4)
+		local block = math.random(1,3)
+		if block == 1 then set(cx+dx,cy,cz+dz,c_mossycobble)
+		elseif block == 2 then set(cx+dx,cy,cz+dz,c_sandstone)
+		else set(cx+dx,cy,cz+dz,c_stonebrick_mossy) end
+		-- occasional partial wall
+		if math.random() < 0.3 then
+			set(cx+dx,cy+1,cz+dz, math.random() < 0.5 and c_mossycobble or c_sandstone)
+		end
+	end
+	-- hidden chest
+	if math.random() < 0.5 then
+		set(cx+math.random(-2,2),cy+1,cz+math.random(-2,2),c_chest)
+	end
+end
+
+-- Buried treasure: a chest buried just under the sand.
+local function place_buried_treasure(vm, area, data, cx, cy, cz)
+	local function set(x,y,z,cid) if area:containsp({x=x,y=y,z=z}) then data[area:index(x,y,z)]=cid end end
+	set(cx,cy,cz,c_chest)
+	-- surround with sand
+	set(cx-1,cy,cz,c_sand); set(cx+1,cy,cz,c_sand)
+	set(cx,cy,cz-1,c_sand); set(cx,cy,cz+1,c_sand)
+end
+
+-- Nether fossil: scattered bone blocks on soul sand.
+local function place_nether_fossil(vm, area, data, cx, cy, cz)
+	local function set(x,y,z,cid) if area:containsp({x=x,y=y,z=z}) then data[area:index(x,y,z)]=cid end end
+	-- skull shape: 3x3 bone block base with rib cage
+	for dz=-1,1 do for dx=-1,1 do set(cx+dx,cy,cz+dz,c_bone_block) end end
+	set(cx,cy+1,cz-1,c_bone_block); set(cx,cy+1,cz+1,c_bone_block)
+	set(cx,cy+2,cz,c_bone_block)
+	set(cx-2,cy+1,cz,c_bone_block); set(cx+2,cy+1,cz,c_bone_block)
+end
+
+-- Bastion remnant: blackstone structure with gold/loot.
+local function place_bastion_remnant(vm, area, data, cx, cy, cz)
+	local function set(x,y,z,cid) if area:containsp({x=x,y=y,z=z}) then data[area:index(x,y,z)]=cid end end
+	local function fill(x1,y1,z1,x2,y2,z2,cid) for z=z1,z2 do for y=y1,y2 do for x=x1,x2 do set(x,y,z,cid) end end end end
+	-- Main hall: 12x6x12
+	fill(cx-6,cy,cz-6,cx+6,cy,cz+6,c_blackstone)
+	fill(cx-6,cy+1,cz-6,cx+6,cy+6,cz+6,core.CONTENT_AIR)
+	for y=1,6 do
+		for dz=-6,6 do set(cx-7,cy+y,cz+dz,c_blackstone); set(cx+7,cy+y,cz+dz,c_blackstone) end
+		for dx=-6,6 do set(cx+dx,cy+y,cz-7,c_blackstone); set(cx+dx,cy+y,cz+7,c_blackstone) end
+	end
+	fill(cx-8,cy+7,cz-8,cx+8,cy+7,cz+8,c_blackstone) -- roof
+	-- basalt pillars
+	for _,off in ipairs({{-5,-5},{-5,5},{5,-5},{5,5}}) do
+		for dy=1,5 do set(cx+off[1],cy+dy,cz+off[2],c_basalt) end
+	end
+	-- piglin brute spawner + chests
+	set(cx,cy+1,cz,c_spawner)
+	set(cx-5,cy+1,cz-5,c_chest); set(cx+5,cy+1,cz+5,c_chest)
+end
+
+-- Fossil: buried rib cage of bone blocks underground.
+local function place_fossil(vm, area, data, cx, cy, cz)
+	local function set(x,y,z,cid) if area:containsp({x=x,y=y,z=z}) then data[area:index(x,y,z)]=cid end end
+	-- spine
+	for dx=-4,4 do set(cx+dx,cy,cz,c_bone_block) end
+	-- rib cage
+	set(cx-4,cy+1,cz-1,c_bone_block); set(cx-4,cy+1,cz+1,c_bone_block)
+	set(cx-2,cy+2,cz-2,c_bone_block); set(cx-2,cy+2,cz+2,c_bone_block)
+	set(cx+2,cy+2,cz-2,c_bone_block); set(cx+2,cy+2,cz+2,c_bone_block)
+	set(cx+4,cy+1,cz-1,c_bone_block); set(cx+4,cy+1,cz+1,c_bone_block)
+	-- skull
+	set(cx+5,cy+1,cz-1,c_bone_block); set(cx+5,cy+1,cz,c_bone_block); set(cx+5,cy+1,cz+1,c_bone_block)
+	set(cx+6,cy+1,cz,c_coalblock) -- eye socket
+end
+
+-- End spike: tall obsidian pillar (main End island).
+local function place_end_spike(vm, area, data, cx, cy, cz)
+	local function set(x,y,z,cid) if area:containsp({x=x,y=y,z=z}) then data[area:index(x,y,z)]=cid end end
+	local r = 3
+	for dy=0,20 do
+		for dz=-r,r do
+		for dx=-r,r do
+			if dx*dx+dz*dz <= r*r then
+				set(cx+dx,cy+dy,cz+dz,c_obsidian)
+			end
+		end
+		end
+	end
+	-- bedrock base
+	for dz=-r-1,r+1 do for dx=-r-1,r+1 do set(cx+dx,cy-1,cz+dz,c_obsidian) end end
+end
+
+-- End gateway: small bedrock portal structure.
+local function place_end_gateway(vm, area, data, cx, cy, cz)
+	local function set(x,y,z,cid) if area:containsp({x=x,y=y,z=z}) then data[area:index(x,y,z)]=cid end end
+	-- bedrock frame
+	for _,off in ipairs({{0,0},{0,1},{0,-1},{1,0},{-1,0}}) do
+		set(cx+off[1],cy,cz+off[2],c_obsidian)
+		set(cx+off[1],cy+2,cz+off[2],c_obsidian)
+	end
+	set(cx,cy+1,cz,core.CONTENT_AIR) -- gateway center
+end
+
+-- Trail ruins: partially buried gravel + stone brick remnants.
+local function place_trail_ruins(vm, area, data, cx, cy, cz)
+	local function set(x,y,z,cid) if area:containsp({x=x,y=y,z=z}) then data[area:index(x,y,z)]=cid end end
+	for _ = 1, 15 do
+		local dx = math.random(-5,5)
+		local dz = math.random(-5,5)
+		local block = math.random(1,4)
+		if block == 1 then set(cx+dx,cy,cz+dz,c_gravel)
+		elseif block == 2 then set(cx+dx,cy,cz+dz,c_stonebrick_mossy)
+		elseif block == 3 then set(cx+dx,cy,cz+dz,c_dirt)
+		else set(cx+dx,cy,cz+dz,c_mossycobble) end
+		if math.random() < 0.2 then set(cx+dx,cy+1,cz+dz,c_gravel) end
+	end
+	if math.random() < 0.6 then set(cx,cy+1,cz,c_chest) end
+end
+
+-- Trial chambers: underground copper-grate rooms with trial spawners.
+local function place_trial_chambers(vm, area, data, cx, cy, cz)
+	local function set(x,y,z,cid) if area:containsp({x=x,y=y,z=z}) then data[area:index(x,y,z)]=cid end end
+	local function fill(x1,y1,z1,x2,y2,z2,cid) for z=z1,z2 do for y=y1,y2 do for x=x1,x2 do set(x,y,z,cid) end end end end
+	fill(cx-6,cy,cz-6,cx+6,cy,cz+6,c_copper_grate) -- floor
+	fill(cx-6,cy+1,cz-6,cx+6,cy+5,cz+6,core.CONTENT_AIR)
+	-- tuff walls
+	for y=1,5 do
+		for dz=-6,6 do set(cx-7,cy+y,cz+dz,c_deepslate); set(cx+7,cy+y,cz+dz,c_deepslate) end
+		for dx=-6,6 do set(cx+dx,cy+y,cz-7,c_deepslate); set(cx+dx,cy+y,cz+7,c_deepslate) end
+	end
+	fill(cx-7,cy+6,cz-7,cx+7,cy+6,cz+7,c_deepslate) -- ceiling
+	-- trial spawners
+	set(cx-3,cy+1,cz-3,c_trial_spawner); set(cx+3,cy+1,cz+3,c_trial_spawner)
+	-- reward chest
+	set(cx,cy+1,cz,c_chest)
+end
 ----------------------------------------------------------------------
 core.register_on_feature_placement(function(vm, hits)
 	local minp, maxp = vm:get_emerged_area()
@@ -893,6 +1130,61 @@ core.register_on_feature_placement(function(vm, hits)
 				place_ocean_monument(vm, area, data, hit.x, hit.y, hit.z)
 				modified = true
 			end
+
+		elseif hit.zone == "jungle_temple" then
+			local surf_idx = area:index(hit.x, hit.y, hit.z)
+			if data[surf_idx] ~= c_grass then goto next_hit end
+			place_jungle_temple(vm, area, data, hit.x, hit.y, hit.z)
+			modified = true
+
+		elseif hit.zone == "swamp_hut" then
+			local surf_idx = area:index(hit.x, hit.y, hit.z)
+			if data[surf_idx] == c_water or data[surf_idx] == c_grass then
+				place_swamp_hut(vm, area, data, hit.x, hit.y, hit.z)
+				modified = true
+			end
+
+		elseif hit.zone == "pillager_outpost" then
+			local surf_idx = area:index(hit.x, hit.y, hit.z)
+			if data[surf_idx] == c_grass or data[surf_idx] == c_podzol then
+				place_pillager_outpost(vm, area, data, hit.x, hit.y, hit.z)
+				modified = true
+			end
+
+		elseif hit.zone == "woodland_mansion" then
+			local surf_idx = area:index(hit.x, hit.y, hit.z)
+			if data[surf_idx] == c_grass then
+				place_woodland_mansion(vm, area, data, hit.x, hit.y, hit.z)
+				modified = true
+			end
+
+		elseif hit.zone == "ocean_ruins" then
+			local surf_idx = area:index(hit.x, hit.y, hit.z)
+			if data[surf_idx] == c_sand then
+				place_ocean_ruins(vm, area, data, hit.x, hit.y, hit.z)
+				modified = true
+			end
+
+		elseif hit.zone == "buried_treasure" then
+			local surf_idx = area:index(hit.x, hit.y, hit.z)
+			if data[surf_idx] == c_sand then
+				place_buried_treasure(vm, area, data, hit.x, hit.y, hit.z)
+				modified = true
+			end
+
+		elseif hit.zone == "bastion_remnant" then
+			local surf_idx = area:index(hit.x, hit.y, hit.z)
+			if data[surf_idx] == c_netherrack then
+				place_bastion_remnant(vm, area, data, hit.x, hit.y, hit.z)
+				modified = true
+			end
+
+		elseif hit.zone == "nether_fossil" then
+			local surf_idx = area:index(hit.x, hit.y, hit.z)
+			if data[surf_idx] == c_netherrack then
+				place_nether_fossil(vm, area, data, hit.x, hit.y, hit.z)
+				modified = true
+			end
 		end
 		::next_hit::
 	end
@@ -982,6 +1274,55 @@ core.register_on_generated(function(genvm, minp, maxp, blockseed)
 		end
 		if cy then
 			place_ancient_city(vm, area, data, cx, cy, cz)
+			modified = true
+		end
+	end
+
+	-- Fossil: buried bone structures underground (~1 per 32 chunks)
+	if minp.y <= 0 and pr:next(1, 32) == 1 then
+		local cx = math.floor((minp.x + maxp.x) / 2)
+		local cz = math.floor((minp.z + maxp.z) / 2)
+		local cy = nil
+		for y = math.min(maxp.y, 0), minp.y, -1 do
+			if area:contains(cx, y, cz) and data[area:index(cx, y, cz)] == c_stone then
+				cy = y
+				break
+			end
+		end
+		if cy then
+			place_fossil(vm, area, data, cx, cy, cz)
+			modified = true
+		end
+	end
+
+	-- Trail ruins: buried gravel/stone remnants (~1 per 48 chunks)
+	if minp.y > 0 and pr:next(1, 48) == 1 then
+		local cx = math.floor((minp.x + maxp.x) / 2)
+		local cz = math.floor((minp.z + maxp.z) / 2)
+		-- find surface
+		for y = maxp.y, minp.y, -1 do
+			if area:contains(cx, y, cz) and (data[area:index(cx, y, cz)] == c_grass
+					or data[area:index(cx, y, cz)] == c_sand) then
+				place_trail_ruins(vm, area, data, cx, y, cz)
+				modified = true
+				break
+			end
+		end
+	end
+
+	-- Trial chambers: deep underground with copper grates (~1 per 64 chunks)
+	if minp.y <= 0 and pr:next(1, 64) == 1 then
+		local cx = math.floor((minp.x + maxp.x) / 2)
+		local cz = math.floor((minp.z + maxp.z) / 2)
+		local cy = nil
+		for y = math.min(maxp.y, 0), minp.y, -1 do
+			if area:contains(cx, y, cz) and data[area:index(cx, y, cz)] == c_stone then
+				cy = y
+				break
+			end
+		end
+		if cy then
+			place_trial_chambers(vm, area, data, cx, cy, cz)
 			modified = true
 		end
 	end

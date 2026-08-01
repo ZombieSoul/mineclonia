@@ -150,13 +150,14 @@ minetest.register_dimension("overworld", {
 	-- Composition: final = terrain - cave_carve
 	--   terrain     = y_gradient - surface_noise   (solid below bumpy surface)
 	--   cave_carve  = cave_signal * depth_gate      (only active underground)
-	--   cave_signal = 0.08 - abs(cave_noise)        (positive inside cave tubes)
-	--   depth_gate  = clamp(y_gradient ramp, 0, 2)  (0 near surface, 2 deep)
+	--   cave_signal = clamp(0.5 - abs(cave_noise), 0, 1)  (positive in tubes)
+	--   depth_gate  = clamp(y_gradient ramp, 0, 4)  (0 near surface, 4 deep)
 	--
-	-- The depth gate ensures caves never puncture the surface — solving the
-	-- floating-blocks problem from the earlier abs(noise) attempt. The gate
-	-- ramps from 0 at Y=8 to 2 at Y=-24, so cave_carve can reach 2 * 0.08
-	-- = 0.16 deep underground — enough to carve through stone (density ~1).
+	-- Key insight: to carve air, cave_carve must push terrain density BELOW 0.
+	-- Terrain density underground is ~0.4-1.0, so cave_carve must reach at
+	-- least ~1.0. With cave_signal max 0.5 and depth_gate max 4.0, the max
+	-- carve is 2.0 — well above terrain density, guaranteeing air pockets.
+	-- The depth gate ramps from 0 at Y=8 (surface protected) to 4 at Y=-20.
 	feature_zones = {
 		{
 			name = "trees",
@@ -181,19 +182,19 @@ minetest.register_dimension("overworld", {
 		-- cave_carve: depth-gated cave signal (subtracted from terrain)
 		b = {
 			type = "multiply",
-			-- cave_signal: positive (up to 0.08) where cave noise is near zero,
-			-- i.e. inside tunnel tubes. Zero outside.
+			-- cave_signal: positive (up to 0.5) where cave noise is near zero,
+			-- i.e. inside tunnel tubes. Clamped to [0, 1].
 			a = {
 				type = "clamp",
 				input = {
 					type = "subtract",
-					a = 0.08,  -- cave tube threshold (higher = wider tubes)
+					a = 0.5,  -- cave tube threshold (higher = wider tunnels)
 					b = {
 						type = "abs",
 						input = {
 							type = "noise",
 							params = {
-								offset = 0, scale = 1, spread = {x=40, y=40, z=40},
+								offset = 0, scale = 1, spread = {x=40, y=20, z=40},
 								seed = 4242, octaves = 3, persist = 0.5,
 							},
 						},
@@ -201,16 +202,15 @@ minetest.register_dimension("overworld", {
 				},
 				min = 0.0, max = 1.0,
 			},
-			-- depth_gate: 0 at/above Y=8 (never break surface), ramps to 2
-			-- below Y=-24. y_gradient requires y_max > y_min, so we express
-			-- it bottom-up: low=2.0 at Y=-24, high=0.0 at Y=8.
+			-- depth_gate: 0 at/above Y=8 (never break surface), ramps to 4
+			-- below Y=-20. y_gradient requires y_max > y_min.
 			b = {
 				type = "clamp",
 				input = {
 					type = "y_gradient",
-					y_min = -24, y_max = 8, low = 2.0, high = 0.0,
+					y_min = -20, y_max = 8, low = 4.0, high = 0.0,
 				},
-				min = 0.0, max = 2.0,
+				min = 0.0, max = 4.0,
 			},
 		},
 	},
@@ -388,10 +388,109 @@ reg_ore("mcl_nether:quartz_ore",
 	{ wherein = "mcl_nether:netherrack", y_max = 128, y_min = 0,
 	  clust_scarcity = 2000, clust_num_ores = 5, clust_size = 3 })
 
+----------------------------------------------------------------------
+-- Surface decorations (flowers, grass, etc.)
+-- Standard register_decoration — the density mapgen calls placeAllDecos
+-- like every other mapgen. DecoSimple places single-node or stacked
+-- plants on the surface, filtered by biome and ground node.
+----------------------------------------------------------------------
+
+-- Tall grass: common on grassy biomes
+minetest.register_decoration({
+	deco_type = "simple", decoration = "mcl_flowers:tallgrass",
+	place_on = {"mcl_core:dirt_with_grass"},
+	biomes = {"plains", "forest"},
+	fill_ratio = 0.5, height = 1,
+})
+-- Fern: taiga and snowy
+minetest.register_decoration({
+	deco_type = "simple", decoration = "mcl_flowers:fern",
+	place_on = {"mcl_core:podzol", "mcl_core:dirt_with_grass"},
+	biomes = {"taiga", "snowy_tundra"},
+	fill_ratio = 0.3, height = 1,
+})
+-- Dry grass: savanna
+minetest.register_decoration({
+	deco_type = "simple", decoration = "mcl_flowers:short_dry_grass",
+	place_on = {"mcl_core:coarse_dirt"},
+	biomes = {"savanna"},
+	fill_ratio = 0.4, height = 1,
+})
+-- Dead bush: desert and savanna
+minetest.register_decoration({
+	deco_type = "simple", decoration = "mcl_core:deadbush",
+	place_on = {"mcl_core:sand", "mcl_core:coarse_dirt"},
+	biomes = {"desert", "savanna"},
+	fill_ratio = 0.06, height = 1,
+})
+
+-- Flowers: scattered on grassy biomes (pick from a pool)
+local common_flowers = {
+	"mcl_flowers:poppy", "mcl_flowers:dandelion",
+	"mcl_flowers:oxeye_daisy", "mcl_flowers:cornflower",
+	"mcl_flowers:azure_bluet",
+}
+minetest.register_decoration({
+	deco_type = "simple", decoration = common_flowers,
+	place_on = {"mcl_core:dirt_with_grass"},
+	biomes = {"plains", "forest"},
+	fill_ratio = 0.04, height = 1,
+})
+-- Tulips: plains only
+minetest.register_decoration({
+	deco_type = "simple",
+	decoration = {"mcl_flowers:tulip_red", "mcl_flowers:tulip_orange",
+		"mcl_flowers:tulip_pink", "mcl_flowers:tulip_white"},
+	place_on = {"mcl_core:dirt_with_grass"},
+	biomes = {"plains"},
+	fill_ratio = 0.02, height = 1,
+})
+-- Large bushes: forest only
+minetest.register_decoration({
+	deco_type = "simple",
+	decoration = {"mcl_flowers:rose_bush", "mcl_flowers:peony",
+		"mcl_flowers:lilac", "mcl_flowers:sunflower"},
+	place_on = {"mcl_core:dirt_with_grass"},
+	biomes = {"forest"},
+	fill_ratio = 0.01, height = 2,
+})
+
+-- Cactus: desert
+minetest.register_decoration({
+	deco_type = "simple", decoration = "mcl_core:cactus",
+	place_on = {"mcl_core:sand"},
+	biomes = {"desert"},
+	fill_ratio = 0.02, height = 3, height_max = 4,
+})
+-- Sugar cane: near water in grassy biomes
+minetest.register_decoration({
+	deco_type = "simple", decoration = "mcl_core:reeds",
+	place_on = {"mcl_core:dirt_with_grass", "mcl_core:sand"},
+	biomes = {"plains", "forest", "beach"},
+	fill_ratio = 0.03, height = 2, height_max = 3,
+})
+
+-- Mushrooms: dark forest floor
+minetest.register_decoration({
+	deco_type = "simple",
+	decoration = {"mcl_mushrooms:mushroom_brown", "mcl_mushrooms:mushroom_red"},
+	place_on = {"mcl_core:dirt_with_grass"},
+	biomes = {"forest"},
+	fill_ratio = 0.02, height = 1,
+})
+
+-- Lily pads: on water near beaches
+minetest.register_decoration({
+	deco_type = "simple", decoration = "mcl_flowers:waterlily",
+	place_on = {"mcl_core:water_source"},
+	biomes = {"beach", "plains"},
+	fill_ratio = 0.05, height = 1,
+})
+
 -- Register the mapgen-env script for feature placement callback
 -- (trees, structures, etc. via register_on_feature_placement)
 local modpath = core.get_modpath(core.get_current_modname())
 core.register_mapgen_script(modpath .. "/mapgen.lua")
 
 minetest.log("action", "[density_mapgen] registered 3 density dimensions + " ..
-	"12 biomes")
+	"12 biomes + ores + decorations")

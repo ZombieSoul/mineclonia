@@ -82,6 +82,33 @@ reg_biome("mountains", {
 	points = { temperature = -0.2, humidity = 0.2 },
 })
 
+-- Additional biomes for structure/mob variety
+reg_biome("jungle", {
+	node_top = "mcl_core:dirt_with_grass", node_filler = "mcl_core:dirt",
+	node_stone = "mcl_core:stone",
+	points = { temperature = 0.9, humidity = 0.9 },
+})
+reg_biome("swamp", {
+	node_top = "mcl_core:dirt_with_grass", node_filler = "mcl_core:dirt",
+	node_stone = "mcl_core:stone",
+	points = { temperature = 0.5, humidity = 0.8 },
+})
+reg_biome("ocean", {
+	node_top = "mcl_core:sand", node_filler = "mcl_core:sand",
+	node_stone = "mcl_core:stone",
+	points = { temperature = 0.2, humidity = 0.5 },
+})
+reg_biome("mesa", {
+	node_top = "mcl_core:sand", node_filler = "mcl_core:sand",
+	node_stone = "mcl_core:sandstone",
+	points = { temperature = 1.0, humidity = -0.8 },
+})
+reg_biome("mushroom", {
+	node_top = "mcl_core:podzol", node_filler = "mcl_core:dirt",
+	node_stone = "mcl_core:stone",
+	points = { temperature = 0.4, humidity = 1.0 },
+})
+
 -- Deep stone biome (underground)
 reg_biome("deep_stone", {
 	node_top = "mcl_core:stone", node_filler = "mcl_core:stone",
@@ -196,6 +223,11 @@ minetest.register_dimension("overworld", {
 				name = "village",
 				where = { type = "constant", value = 1.0 },
 				probability = 0.0015,  -- rare, ~1 per 10 chunks
+			},
+			{
+				name = "ocean_monument",
+				where = { type = "constant", value = 1.0 },
+				probability = 0.002,  -- rare, ocean biomes only
 			},
 		},
 	density = {
@@ -368,9 +400,18 @@ minetest.register_dimension("end", {
 				a = { type = "y_gradient", y_min = 36, y_max = 48, low = 1.0, high = -1.0 },
 				b = 0.0,
 			},
+			},
 		},
-	},
-})
+		-- End cities: rare structures on end stone islands with purpur
+		-- architecture, end rods, and loot. Houses elytra/shulker shells.
+		feature_zones = {
+			{
+				name = "end_city",
+				where = { type = "constant", value = 1.0 },
+				probability = 0.01,
+			},
+		},
+	})
 
 ----------------------------------------------------------------------
 -- Ore definitions (data, not code)

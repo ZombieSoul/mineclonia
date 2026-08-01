@@ -90,6 +90,10 @@ local c_deepslate = core.get_content_id("mcl_deepslate:deepslate")
 local c_deepslate_reinf = core.get_content_id("mcl_deepslate:deepslate_reinforced")
 local c_sculk = core.get_content_id("mcl_sculk:sculk")
 local c_sculk_catalyst = core.get_content_id("mcl_sculk:catalyst")
+local c_end_stone = core.get_content_id("mcl_end:end_stone")
+local c_purpur = core.get_content_id("mcl_end:purpur_block")
+local c_purpur_pillar = core.get_content_id("mcl_end:purpur_pillar")
+local c_end_rod = core.get_content_id("mcl_end:end_rod")
 
 local function place_desert_well(vm, area, data, cx, cy, cz)
 	-- A 3x3 well, 4 blocks tall, with water in the center.
@@ -707,6 +711,75 @@ local function place_ancient_city(vm, area, data, cx, cy, cz)
 	-- Soul sand patches (spooky lighting)
 	set(cx, cy+1, cz-6, c_sand) -- placeholder for soul sand if available
 end
+
+-- End city: a tower structure made of purpur and end stone, with
+-- end rod lighting and a loot chest at the top.
+local function place_end_city(vm, area, data, cx, cy, cz)
+	local function set(x, y, z, cid)
+		if area:containsp({x=x, y=y, z=z}) then
+			data[area:index(x, y, z)] = cid
+		end
+	end
+	local function fill(x1,y1,z1,x2,y2,z2,cid)
+		for z=z1,z2 do for y=y1,y2 do for x=x1,x2 do set(x,y,z,cid) end end end
+	end
+
+	-- Base platform: end stone + purpur
+	fill(cx-4, cy, cz-4, cx+4, cy, cz+4, c_end_stone)
+	fill(cx-4, cy-1, cz-4, cx+4, cy-1, cz+4, c_end_stone)
+
+	-- Main tower: 5x5 purpur, 8 blocks tall
+	fill(cx-2, cy+1, cz-2, cx+2, cy+8, cz+2, core.CONTENT_AIR)
+	-- Tower walls
+	for y = cy+1, cy+8 do
+		for z = -2, 2 do
+			set(cx-3, y, cz+z, c_purpur)
+			set(cx+3, y, cz+z, c_purpur)
+		end
+		for x = -2, 2 do
+			set(cx+x, y, cz-3, c_purpur)
+			set(cx+x, y, cz+3, c_purpur)
+		end
+	end
+	-- Floor + roof
+	fill(cx-3, cy, cz-3, cx+3, cy, cz+3, c_purpur)
+	fill(cx-3, cy+9, cz-3, cx+3, cy+9, cz+3, c_purpur)
+
+	-- Purpur pillars at corners
+	for _, off in ipairs({{-2,-2},{-2,2},{2,-2},{2,2}}) do
+		for dy = 1, 8 do
+			set(cx+off[1], cy+dy, cz+off[2], c_purpur_pillar)
+		end
+	end
+
+	-- End rods (lighting) on the corners of the roof
+	for _, off in ipairs({{-3,-3},{-3,3},{3,-3},{3,3}}) do
+		set(cx+off[1], cy+10, cz+off[2], c_end_rod)
+	end
+
+	-- Doorway
+	set(cx, cy+1, cz+3, core.CONTENT_AIR)
+	set(cx, cy+2, cz+3, core.CONTENT_AIR)
+
+	-- Loot chest on the top floor
+	set(cx, cy+8, cz, c_chest)
+
+	-- Second smaller tower (bridge connection)
+	local bx = cx + 6
+	fill(bx-1, cy+3, cz-1, bx+1, cy+6, cz+1, core.CONTENT_AIR)
+	for y = cy+3, cy+6 do
+		set(bx-2, y, cz-1, c_purpur)
+		set(bx-2, y, cz+1, c_purpur)
+		set(bx+2, y, cz-1, c_purpur)
+		set(bx+2, y, cz+1, c_purpur)
+		set(bx-2, y, cz, c_purpur)
+		set(bx+2, y, cz, c_purpur)
+	end
+	fill(bx-2, cy+2, cz-2, bx+2, cy+2, cz+2, c_purpur)
+	fill(bx-2, cy+7, cz-2, bx+2, cy+7, cz+2, c_purpur)
+	-- Bridge between towers
+	fill(cx+3, cy+4, cz, bx-3, cy+4, cz, c_purpur)
+end
 -- This is a SINGLE function slot — all zone types must be handled here.
 ----------------------------------------------------------------------
 core.register_on_feature_placement(function(vm, hits)
@@ -804,6 +877,22 @@ core.register_on_feature_placement(function(vm, hits)
 			end
 			place_village(vm, area, data, hit.x, hit.y, hit.z)
 			modified = true
+
+		elseif hit.zone == "end_city" then
+			-- End cities only place on end stone surface
+			local surf_idx = area:index(hit.x, hit.y, hit.z)
+			if data[surf_idx] ~= c_end_stone then goto next_hit end
+			place_end_city(vm, area, data, hit.x, hit.y, hit.z)
+			modified = true
+
+		elseif hit.zone == "ocean_monument" then
+			-- Ocean monuments place on sand underwater (ocean floor)
+			local surf_idx = area:index(hit.x, hit.y, hit.z)
+			local surf_cid = data[surf_idx]
+			if surf_cid == c_sand then
+				place_ocean_monument(vm, area, data, hit.x, hit.y, hit.z)
+				modified = true
+			end
 		end
 		::next_hit::
 	end

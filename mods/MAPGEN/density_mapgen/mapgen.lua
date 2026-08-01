@@ -68,6 +68,22 @@ local c_tnt = core.get_content_id("mcl_tnt:tnt")
 local c_obsidian = core.get_content_id("mcl_core:obsidian")
 local c_stone = core.get_content_id("mcl_core:stone")
 local c_stonebrick = core.get_content_id("mcl_core:stonebrick")
+local c_stonebrick_mossy = core.get_content_id("mcl_core:stonebrickmossy")
+local c_end_portal_frame = core.get_content_id("mcl_portals:end_portal_frame")
+local c_end_portal_frame_eye = core.get_content_id("mcl_portals:end_portal_frame_eye")
+local c_oak_wood = core.get_content_id("mcl_trees:tree_oak")
+local c_oak_planks = core.get_content_id("mcl_trees:wood_oak")
+local c_glass = core.get_content_id("mcl_core:glass")
+local c_fence = core.get_content_id("mcl_fences:oak_fence")
+local c_torch = core.get_content_id("mcl_torches:torch")
+local c_bookshelf = core.get_content_id("mcl_books:bookshelf")
+local c_rail = core.get_content_id("mcl_minecarts:rail")
+local c_prismarine = core.get_content_id("mcl_ocean:prismarine")
+local c_prismarine_dark = core.get_content_id("mcl_ocean:prismarine_dark")
+local c_sea_lantern = core.get_content_id("mcl_ocean:sea_lantern")
+local c_snowblock = core.get_content_id("mcl_core:snowblock")
+local c_lava = core.get_content_id("mcl_core:lava_source")
+local c_cobble = core.get_content_id("mcl_core:cobble")
 
 local function place_desert_well(vm, area, data, cx, cy, cz)
 	-- A 3x3 well, 4 blocks tall, with water in the center.
@@ -330,6 +346,211 @@ local function place_ruined_portal(vm, area, data, cx, cy, cz)
 	end
 	end
 end
+
+-- Igloo: a small snow dome with a hidden basement entrance.
+local function place_igloo(vm, area, data, cx, cy, cz)
+	local function set(x, y, z, cid)
+		if area:containsp({x=x, y=y, z=z}) then
+			data[area:index(x, y, z)] = cid
+		end
+	end
+	-- Snow dome (5x3x5)
+	for dz = -2, 2 do
+	for dx = -2, 2 do
+		-- Floor
+		set(cx+dx, cy, cz+dz, c_snowblock)
+	end
+	end
+	-- Walls (hollow)
+	for level = 1, 2 do
+		local r = 2
+		for dz = -r, r do
+		for dx = -r, r do
+			if math.abs(dx) == r or math.abs(dz) == r then
+				set(cx+dx, cy+level, cz+dz, c_snowblock)
+			end
+		end
+		end
+	end
+	-- Top
+	for dz = -1, 1 do
+	for dx = -1, 1 do
+		set(cx+dx, cy+3, cz+dz, c_snowblock)
+	end
+	end
+	-- Doorway (clear 2 blocks on one side)
+	set(cx, cy+1, cz+2, core.CONTENT_AIR)
+	set(cx, cy+2, cz+2, core.CONTENT_AIR)
+end
+
+-- Shipwreck: a broken wooden hull on the beach or underwater.
+local function place_shipwreck(vm, area, data, cx, cy, cz)
+	local function set(x, y, z, cid)
+		if area:containsp({x=x, y=y, z=z}) then
+			data[area:index(x, y, z)] = cid
+		end
+	end
+	-- Hull: 8x3x4 boat shape, partially broken
+	for dz = -2, 1 do
+	for dx = -4, 3 do
+		-- Bottom of hull
+		set(cx+dx, cy, cz+dz, c_oak_wood)
+		-- Only place side walls (hull shape)
+		if dz == -2 or dz == 1 or dx == -4 or dx == 3 then
+			for dy = 1, 2 do
+				-- Skip some blocks for a broken look
+				if (dx + dz + dy) % 4 ~= 0 then
+					set(cx+dx, cy+dy, cz+dz, c_oak_wood)
+				end
+			end
+		end
+	end
+	end
+	-- Mast stump
+	set(cx, cy+3, cz, c_oak_wood)
+	set(cx, cy+4, cz, c_oak_wood)
+	-- Chest with loot
+	set(cx+1, cy+1, cz-1, c_chest)
+end
+
+-- Stronghold: stone brick complex with an end portal room.
+-- Placed underground via register_on_generated (not feature_zones).
+local function place_stronghold(vm, area, data, cx, cy, cz)
+	local function set(x, y, z, cid)
+		if area:containsp({x=x, y=y, z=z}) then
+			data[area:index(x, y, z)] = cid
+		end
+	end
+	local function fill(x1, y1, z1, x2, y2, z2, cid)
+		for z=z1,z2 do for y=y1,y2 do for x=x1,x2 do set(x,y,z,cid) end end end
+	end
+
+	-- Main corridor: 5 high, 3 wide, 16 long
+	fill(cx-8, cy, cz-1, cx+8, cy+4, cz+1, core.CONTENT_AIR)
+	-- Floor + ceiling
+	fill(cx-8, cy-1, cz-2, cx+8, cy-1, cz+2, c_stonebrick)
+	fill(cx-8, cy+5, cz-2, cx+8, cy+5, cz+2, c_stonebrick)
+	-- Walls
+	for x = cx-8, cx+8 do
+		for y = cy, cy+4 do
+			set(x, y, cz-2, c_stonebrick)
+			set(x, y, cz+2, c_stonebrick)
+		end
+	end
+
+	-- Portal room at one end: 7x5x7
+	local rx = cx + 8
+	fill(rx-3, cy, cz-3, rx+3, cy+6, cz+3, core.CONTENT_AIR)
+	fill(rx-3, cy-1, cz-3, rx+3, cy-1, cz+3, c_stonebrick)
+	fill(rx-3, cy+7, cz-3, rx+3, cy+7, cz+3, c_stonebrick)
+	for y = cy, cy+6 do
+		for z = cz-3, cz+3 do
+			set(rx-4, y, z, c_stonebrick)
+			set(rx+4, y, z, c_stonebrick)
+		end
+		for x = rx-3, rx+3 do
+			set(x, y, cz-4, c_stonebrick)
+			set(x, y, cz+4, c_stonebrick)
+		end
+	end
+
+	-- End portal frame: 3x3 ring (corners empty, 8 frames with eyes)
+	for dz = -1, 1 do
+	for dx = -1, 1 do
+		if not (dx == 0 and dz == 0) and not (math.abs(dx)==1 and math.abs(dz)==1) then
+			-- Edge blocks (N, S, E, W and diagonals) = portal frames
+			set(rx+dx, cy+1, cz+dz, c_end_portal_frame_eye)
+		end
+	end
+	end
+	-- Lava pool under the portal
+	set(rx, cy, cz, c_lava)
+
+	-- Silverfish spawner in the portal room
+	set(rx, cy+1, cz+3, c_spawner)
+
+	-- Bookshelves for decoration
+	set(rx-3, cy+1, cz-3, c_bookshelf)
+	set(rx+3, cy+1, cz-3, c_bookshelf)
+end
+
+-- Mineshaft: wooden support tunnels with rails.
+-- Placed underground via register_on_generated.
+local function place_mineshaft(vm, area, data, cx, cy, cz)
+	local function set(x, y, z, cid)
+		if area:containsp({x=x, y=y, z=z}) then
+			data[area:index(x, y, z)] = cid
+		end
+	end
+	-- Tunnel: 3 high, cleared through stone, with wood supports every 4 blocks
+	for dx = -16, 16 do
+		-- Clear tunnel
+		for dy = 0, 2 do
+			local cur = data[area:index(cx+dx, cy+dy, cz)]
+			if cur == c_stone then
+				set(cx+dx, cy+dy, cz, core.CONTENT_AIR)
+			end
+		end
+		-- Floor supports
+		set(cx+dx, cy-1, cz, c_oak_wood)
+		-- Rails on the floor
+		set(cx+dx, cy, cz, c_rail)
+
+		-- Wood frame every 4 blocks
+		if dx % 4 == 0 then
+			set(cx+dx, cy, cz-1, c_oak_wood)
+			set(cx+dx, cy, cz+1, c_oak_wood)
+			set(cx+dx, cy+1, cz-1, c_oak_wood)
+			set(cx+dx, cy+1, cz+1, c_oak_wood)
+			set(cx+dx, cy+2, cz-1, c_oak_wood)
+			set(cx+dx, cy+2, cz+1, c_oak_wood)
+			set(cx+dx, cy+3, cz, c_oak_wood) -- top beam
+		end
+	end
+end
+
+-- Ocean monument: prismarine structure with sea lanterns.
+local function place_ocean_monument(vm, area, data, cx, cy, cz)
+	local function set(x, y, z, cid)
+		if area:containsp({x=x, y=y, z=z}) then
+			data[area:index(x, y, z)] = cid
+		end
+	end
+	-- Main structure: 16x8x16 prismarine block
+	for dz = -8, 7 do
+	for dx = -8, 7 do
+		-- Only walls (hollow shell)
+		local on_edge = math.abs(dx) == 8 or math.abs(dz) == 8
+			or dx == -8 or dx == 7 or dz == -8 or dz == 7
+		if on_edge then
+			for dy = 0, 7 do
+				set(cx+dx, cy+dy, cz+dz, c_prismarine)
+			end
+		end
+	end
+	end
+	-- Floor
+	for dz = -8, 7 do
+	for dx = -8, 7 do
+		set(cx+dx, cy, cz+dz, c_prismarine)
+	end
+	end
+	-- Sea lanterns at corners
+	for _, off in ipairs({{-7,0,-7},{6,0,6},{-7,0,6},{6,0,-7}}) do
+		set(cx+off[1], cy+1, cz+off[2], c_sea_lantern)
+		set(cx+off[1], cy+6, cz+off[2], c_sea_lantern)
+	end
+	-- Dark prismarine pillars
+	for _, off in ipairs({{-7,0,-7},{6,0,6},{-7,0,6},{6,0,-7}}) do
+		for dy = 1, 6 do
+			if dy ~= 1 and dy ~= 6 then
+				set(cx+off[1], cy+dy, cz+off[2], c_prismarine_dark)
+			end
+		end
+	end
+	-- Guardian spawner in center
+	set(cx, cy+1, cz, c_spawner)
+end
 -- This is a SINGLE function slot — all zone types must be handled here.
 ----------------------------------------------------------------------
 core.register_on_feature_placement(function(vm, hits)
@@ -404,6 +625,19 @@ core.register_on_feature_placement(function(vm, hits)
 
 			place_ruined_portal(vm, area, data, hit.x, hit.y, hit.z)
 			modified = true
+
+		elseif hit.zone == "igloo" then
+			local surf_idx = area:index(hit.x, hit.y, hit.z)
+			if data[surf_idx] ~= c_snowblock then goto next_hit end
+			place_igloo(vm, area, data, hit.x, hit.y, hit.z)
+			modified = true
+
+		elseif hit.zone == "shipwreck" then
+			local surf_idx = area:index(hit.x, hit.y, hit.z)
+			local surf_cid = data[surf_idx]
+			if surf_cid ~= c_sand and surf_cid ~= c_water then goto next_hit end
+			place_shipwreck(vm, area, data, hit.x, hit.y, hit.z)
+			modified = true
 		end
 		::next_hit::
 	end
@@ -420,28 +654,69 @@ end)
 local c_chest = core.get_content_id("mcl_chests:chest")
 local cobble = core.get_content_id("mcl_core:cobble")
 
-core.register_on_generated(function(minp, maxp, blockseed)
-	local gennotify = core.get_mapgen_object("gennotify")
-	local dungeons = gennotify and gennotify.dungeon
-	if not dungeons or #dungeons == 0 then return end
-
+core.register_on_generated(function(genvm, minp, maxp, blockseed)
 	local vm, emin, emax = core.get_mapgen_object("voxelmanip")
 	local area = VoxelArea:new({ MinEdge = emin, MaxEdge = emax })
 	local data = vm:get_data()
+	local modified = false
+	local pr = PseudoRandom(blockseed)
 
-	for _, room_center in ipairs(dungeons) do
-		-- Place a chest on the floor at the room center.
-		local cx = room_center.x
-		local cy = room_center.y - 1  -- floor level
-		local cz = room_center.z
-		if area:containsp({x=cx, y=cy, z=cz}) and data[area:index(cx, cy, cz)] == cobble then
-			local above_idx = area:index(cx, cy + 1, cz)
-			if area:containsp({x=cx, y=cy+1, z=cz}) and data[above_idx] == core.CONTENT_AIR then
-				data[above_idx] = c_chest
+	-- Dungeon chests: place at dungeon room centers (from gennotify)
+	local gennotify = core.get_mapgen_object("gennotify")
+	local dungeons = gennotify and gennotify.dungeon
+	if dungeons then
+		for _, room_center in ipairs(dungeons) do
+			local cx = room_center.x
+			local cy = room_center.y - 1
+			local cz = room_center.z
+			if area:containsp({x=cx, y=cy, z=cz}) and data[area:index(cx, cy, cz)] == cobble then
+				local above_idx = area:index(cx, cy + 1, cz)
+				if area:containsp({x=cx, y=cy+1, z=cz}) and data[above_idx] == core.CONTENT_AIR then
+					data[above_idx] = c_chest
+					modified = true
+				end
 			end
 		end
 	end
-	vm:set_data(data)
+
+	-- Stronghold: very rare, deep underground.
+	-- ~1 stronghold per 48 chunks. Searches for stone in the chunk.
+	if minp.y <= 0 and pr:next(1, 48) == 1 then
+		local cx = math.floor((minp.x + maxp.x) / 2)
+		local cz = math.floor((minp.z + maxp.z) / 2)
+		local cy = nil
+		for y = math.min(maxp.y, 0), minp.y, -1 do
+			if area:contains(cx, y, cz) and data[area:index(cx, y, cz)] == c_stone then
+				cy = y
+				break
+			end
+		end
+		if cy then
+			place_stronghold(vm, area, data, cx, cy, cz)
+			modified = true
+		end
+	end
+
+	-- Mineshaft: uncommon underground tunnels (~1 per 16 chunks)
+	if minp.y <= 0 and pr:next(1, 16) == 1 then
+		local cx = math.floor((minp.x + maxp.x) / 2)
+		local cz = math.floor((minp.z + maxp.z) / 2)
+		local cy = nil
+		for y = math.min(maxp.y, 0), minp.y, -1 do
+			if area:contains(cx, y, cz) and data[area:index(cx, y, cz)] == c_stone then
+				cy = y
+				break
+			end
+		end
+		if cy then
+			place_mineshaft(vm, area, data, cx, cy, cz)
+			modified = true
+		end
+	end
+
+	if modified then
+		vm:set_data(data)
+	end
 end)
 
-core.log("action", "[density_mapgen] mapgen script loaded (trees + dungeon chests)")
+core.log("action", "[density_mapgen] mapgen script loaded (full structure suite)")

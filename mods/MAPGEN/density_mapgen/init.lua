@@ -182,6 +182,16 @@ minetest.register_dimension("overworld", {
 				where = { type = "constant", value = 1.0 },
 				probability = 0.005,   -- scattered across all biomes
 			},
+			{
+				name = "igloo",
+				where = { type = "constant", value = 1.0 },
+				probability = 0.003,   -- snowy biomes only
+			},
+			{
+				name = "shipwreck",
+				where = { type = "constant", value = 1.0 },
+				probability = 0.003,   -- beach/ocean biomes
+			},
 		},
 	density = {
 		type = "subtract",

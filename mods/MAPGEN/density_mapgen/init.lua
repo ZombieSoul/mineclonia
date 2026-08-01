@@ -270,6 +270,15 @@ minetest.register_dimension("nether", {
 				seed=8282, octaves=3, persist=0.5 },
 		},
 	},
+	-- Nether fortresses: rare structures with blaze spawners + nether brick
+	-- corridors. Fires on ~1 in 200 surface columns in the nether.
+	feature_zones = {
+		{
+			name = "nether_fortress",
+			where = { type = "constant", value = 1.0 },
+			probability = 0.005,
+		},
+	},
 })
 
 -- End: floating islands in void
@@ -634,6 +643,27 @@ minetest.register_abm({
 		meta:set_string("infotext", "Dungeon Chest")
 	end,
 })
+
+-- Activate blaze spawners placed by the nether fortress generator.
+-- The mapgen env can't call setup_spawner, so we do it here when the
+-- spawner block is first loaded near nether brick (fortress context).
+if mcl_mobspawners and mcl_mobspawners.setup_spawner then
+	minetest.register_abm({
+		label = "Activate fortress blaze spawners",
+		nodenames = {"mcl_mobspawners:spawner"},
+		neighbors = {"mcl_nether:nether_brick"},
+		interval = 2,
+		chance = 1,
+		catch_up = false,
+		action = function(pos, node)
+			local meta = minetest.get_meta(pos)
+			if meta:get_string("fortress_spawner") == "true" then return end
+			meta:set_string("fortress_spawner", "true")
+			mcl_mobspawners.setup_spawner(pos, "mobs_mc:blaze")
+			meta:set_string("infotext", "Blaze Spawner")
+		end,
+	})
+end
 
 minetest.log("action", "[density_mapgen] registered 3 density dimensions + " ..
 	"12 biomes + ores + decorations + dungeon loot")

@@ -58,6 +58,11 @@ end
 local c_sandstone = core.get_content_id("mcl_core:sandstone")
 local c_sand = core.get_content_id("mcl_core:sand")
 local c_water = core.get_content_id("mcl_core:water_source")
+local c_nether_brick = core.get_content_id("mcl_nether:nether_brick")
+local c_netherrack = core.get_content_id("mcl_nether:netherrack")
+local c_nether_lava = core.get_content_id("mcl_nether:nether_lava_source")
+local c_glowstone = core.get_content_id("mcl_nether:glowstone")
+local c_spawner = core.get_content_id("mcl_mobspawners:spawner")
 
 local function place_desert_well(vm, area, data, cx, cy, cz)
 	-- A 3x3 well, 4 blocks tall, with water in the center.
@@ -90,8 +95,124 @@ local function place_desert_well(vm, area, data, cx, cy, cz)
 	end
 end
 
-----------------------------------------------------------------------
--- Unified feature placement callback: handles all feature zones.
+-- Place a nether fortress: a cross-shaped structure with corridors,
+-- a central blaze spawner room, and nether brick architecture.
+-- Size: ~24x24 footprint, 8 blocks tall.
+local function place_nether_fortress(vm, area, data, cx, cy, cz)
+	local function set(x, y, z, cid)
+		if area:containsp({x=x, y=y, z=z}) then
+			data[area:index(x, y, z)] = cid
+		end
+	end
+	local function fill(x1, y1, z1, x2, y2, z2, cid)
+		for z = z1, z2 do
+		for y = y1, y2 do
+		for x = x1, x2 do
+			set(x, y, z, cid)
+		end
+		end
+		end
+	end
+
+	-- Clear interior air first (carve out netherrack)
+	fill(cx-10, cy+1, cz-3, cx+10, cy+5, cz+3, core.CONTENT_AIR)
+	fill(cx-3, cy+1, cz-10, cx+3, cy+5, cz+10, core.CONTENT_AIR)
+
+	-- Floor: nether brick
+	fill(cx-10, cy, cz-3, cx+10, cy, cz+3, c_nether_brick)
+	fill(cx-3, cy, cz-10, cx+3, cy, cz+10, c_nether_brick)
+
+	-- Ceiling: nether brick
+	fill(cx-10, cy+6, cz-3, cx+10, cy+6, cz+3, c_nether_brick)
+	fill(cx-3, cy+6, cz-10, cx+3, cy+6, cz+10, c_nether_brick)
+
+	-- Outer walls along the X-corridor (Z=-3 and Z=3)
+	for x = cx-10, cx+10 do
+		for y = cy+1, cy+5 do
+			set(x, y, cz-4, c_nether_brick)
+			set(x, y, cz+4, c_nether_brick)
+		end
+	end
+	-- Outer walls along the Z-corridor (X=-3 and X=3)
+	for z = cz-10, cz+10 do
+		for y = cy+1, cy+5 do
+			set(cx-4, y, z, c_nether_brick)
+			set(cx+4, y, z, c_nether_brick)
+		end
+	end
+
+	-- End caps: close off the corridor ends
+	for y = cy+1, cy+5 do
+		-- X-corridor ends
+		set(cx-11, y, cz-3, c_nether_brick)
+		set(cx-11, y, cz+3, c_nether_brick)
+		set(cx-11, y, cz-2, c_nether_brick)
+		set(cx-11, y, cz+2, c_nether_brick)
+		set(cx+11, y, cz-3, c_nether_brick)
+		set(cx+11, y, cz+3, c_nether_brick)
+		set(cx+11, y, cz-2, c_nether_brick)
+		set(cx+11, y, cz+2, c_nether_brick)
+		-- Z-corridor ends
+		set(cx-3, y, cz-11, c_nether_brick)
+		set(cx+3, y, cz-11, c_nether_brick)
+		set(cx-2, y, cz-11, c_nether_brick)
+		set(cx+2, y, cz-11, c_nether_brick)
+		set(cx-3, y, cz+11, c_nether_brick)
+		set(cx+3, y, cz+11, c_nether_brick)
+		set(cx-2, y, cz+11, c_nether_brick)
+		set(cx+2, y, cz+11, c_nether_brick)
+	end
+
+	-- Doorways (2-high openings at the corridor entrances)
+	for dy = 1, 2 do
+		-- X-corridor doorways at the end caps
+		set(cx-11, cy+dy, cz-1, core.CONTENT_AIR)
+		set(cx-11, cy+dy, cz, core.CONTENT_AIR)
+		set(cx-11, cy+dy, cz+1, core.CONTENT_AIR)
+		set(cx+11, cy+dy, cz-1, core.CONTENT_AIR)
+		set(cx+11, cy+dy, cz, core.CONTENT_AIR)
+		set(cx+11, cy+dy, cz+1, core.CONTENT_AIR)
+		-- Z-corridor doorways
+		set(cx-1, cy+dy, cz-11, core.CONTENT_AIR)
+		set(cx, cy+dy, cz-11, core.CONTENT_AIR)
+		set(cx+1, cy+dy, cz-11, core.CONTENT_AIR)
+		set(cx-1, cy+dy, cz+11, core.CONTENT_AIR)
+		set(cx, cy+dy, cz+11, core.CONTENT_AIR)
+		set(cx+1, cy+dy, cz+11, core.CONTENT_AIR)
+	end
+
+	-- Central room: expand the intersection upward
+	fill(cx-3, cy+1, cz-3, cx+3, cy+8, cz+3, core.CONTENT_AIR)
+	-- Central room floor + ceiling
+	fill(cx-3, cy, cz-3, cx+3, cy, cz+3, c_nether_brick)
+	fill(cx-3, cy+9, cz-3, cx+3, cy+9, cz+3, c_nether_brick)
+	-- Central room walls
+	for y = cy+1, cy+8 do
+		for z = cz-3, cz+3 do
+			set(cx-4, y, z, c_nether_brick)
+			set(cx+4, y, z, c_nether_brick)
+		end
+		for x = cx-3, cx+3 do
+			set(x, y, cz-4, c_nether_brick)
+			set(x, y, cz+4, c_nether_brick)
+		end
+	end
+
+	-- Blaze spawner in the center
+	set(cx, cy+1, cz, c_spawner)
+
+	-- Glowstone lighting in the central room
+	set(cx-2, cy+8, cz-2, c_glowstone)
+	set(cx+2, cy+8, cz-2, c_glowstone)
+	set(cx-2, cy+8, cz+2, c_glowstone)
+	set(cx+2, cy+8, cz+2, c_glowstone)
+
+	-- Lava pools at the corridor ends (Minecraft-style hazard)
+	set(cx-10, cy+1, cz, c_nether_lava)
+	set(cx+10, cy+1, cz, c_nether_lava)
+	set(cx-10, cy+1, cz-1, c_nether_lava)
+	set(cx+10, cy+1, cz+1, c_nether_lava)
+end
 -- This is a SINGLE function slot — all zone types must be handled here.
 ----------------------------------------------------------------------
 core.register_on_feature_placement(function(vm, hits)
@@ -133,6 +254,14 @@ core.register_on_feature_placement(function(vm, hits)
 
 			place_desert_well(vm, area, data, hit.x, hit.y, hit.z)
 			modified = true
+
+		elseif hit.zone == "nether_fortress" then
+			-- Only place on netherrack surface (solid nether ground)
+			local surf_idx = area:index(hit.x, hit.y, hit.z)
+			if data[surf_idx] == c_netherrack then
+				place_nether_fortress(vm, area, data, hit.x, hit.y, hit.z)
+				modified = true
+			end
 		end
 		::next_hit::
 	end

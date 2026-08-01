@@ -18,6 +18,8 @@ core.set_mapgen_setting("mg_name", "density", true)
 core.set_mapgen_setting("biomegen_type", "density_select", true)
 core.set_mapgen_setting("mapgen_limit", "31000", true)
 core.set_mapgen_setting("flags", "light", true)
+-- Enable dungeon gennotify so the on_generated callback can place loot chests
+core.set_mapgen_setting("gennotify", "dungeon", true)
 
 ----------------------------------------------------------------------
 -- Biome definitions (data, not code)
@@ -521,5 +523,69 @@ minetest.register_decoration({
 local modpath = core.get_modpath(core.get_current_modname())
 core.register_mapgen_script(modpath .. "/mapgen.lua")
 
+----------------------------------------------------------------------
+-- Dungeon loot: fill chests placed by the mapgen callback.
+-- The mapgen env can't access inventory/metadata, so the mapgen script
+-- only places the chest NODE. This ABM runs in the server env when the
+-- chest is first loaded, fills it with random loot, then removes itself
+-- (by setting a metadata flag so it only fires once per chest).
+----------------------------------------------------------------------
+local loot_items = {
+	{ item = "mcl_core:apple_gold", weight = 5, min = 1, max = 2 },
+	{ item = "mcl_core:iron_ingot", weight = 20, min = 1, max = 4 },
+	{ item = "mcl_core:gold_ingot", weight = 15, min = 1, max = 3 },
+	{ item = "mcl_core:diamond",    weight = 5, min = 1, max = 2 },
+	{ item = "mcl_core:coal_lump",  weight = 30, min = 3, max = 8 },
+	{ item = "mcl_core:bone",       weight = 20, min = 2, max = 6 },
+	{ item = "mcl_core:stick",      weight = 15, min = 1, max = 4 },
+	{ item = "mcl_core:string",     weight = 15, min = 1, max = 3 },
+	{ item = "mcl_core:gunpowder",  weight = 10, min = 1, max = 3 },
+	{ item = "mcl_tools:pick_iron", weight = 8, min = 1, max = 1 },
+	{ item = "mcl_tools:sword_stone", weight = 8, min = 1, max = 1 },
+	{ item = "mcl_farming:bread",   weight = 15, min = 1, max = 2 },
+	{ item = "mcl_core:redstone",   weight = 12, min = 2, max = 5 },
+	{ item = "mcl_core:emerald",    weight = 3, min = 1, max = 1 },
+}
+
+minetest.register_abm({
+	label = "Fill dungeon chests",
+	nodenames = {"mcl_chests:chest"},
+	neighbors = {"mcl_core:cobble"},
+	interval = 1,
+	chance = 1,
+	catch_up = false,
+	action = function(pos, node)
+		local meta = minetest.get_meta(pos)
+		if meta:get_string("dungeon_filled") == "true" then return end
+		meta:set_string("dungeon_filled", "true")
+
+		local seed = pos.x * 37 + pos.z * 53 + pos.y * 17
+		local pr = PseudoRandom(seed)
+		local inv = meta:get_inventory()
+		inv:set_size("main", 27)
+		local num_items = pr:next(2, 5)
+		local used_slots = {}
+		for _ = 1, num_items do
+			local total_weight = 0
+			for _, e in ipairs(loot_items) do total_weight = total_weight + e.weight end
+			local roll = pr:next(1, total_weight)
+			local chosen = loot_items[1]
+			for _, e in ipairs(loot_items) do
+				roll = roll - e.weight
+				if roll <= 0 then chosen = e break end
+			end
+			local slot = pr:next(1, 27)
+			for _ = 1, 10 do
+				if not used_slots[slot] then break end
+				slot = pr:next(1, 27)
+			end
+			used_slots[slot] = true
+			local count = pr:next(chosen.min, chosen.max)
+			inv:set_stack("main", slot, ItemStack(chosen.item .. " " .. count))
+		end
+		meta:set_string("infotext", "Dungeon Chest")
+	end,
+})
+
 minetest.log("action", "[density_mapgen] registered 3 density dimensions + " ..
-	"12 biomes + ores + decorations")
+	"12 biomes + ores + decorations + dungeon loot")

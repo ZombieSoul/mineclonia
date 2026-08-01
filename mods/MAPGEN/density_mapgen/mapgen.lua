@@ -92,4 +92,35 @@ core.register_on_feature_placement(function(vm, hits)
 	end
 end)
 
-core.log("action", "[density_mapgen] mapgen script loaded (trees)")
+-- Dungeon loot: place chests at dungeon room centers (reported via gennotify).
+-- The on_generated callback runs after the C++ dungeon carver. We only place
+-- the chest NODE here — the server-side ABM in init.lua fills it with loot
+-- when the chunk loads (the mapgen env can't access get_meta/inventory).
+local c_chest = core.get_content_id("mcl_chests:chest")
+local cobble = core.get_content_id("mcl_core:cobble")
+
+core.register_on_generated(function(minp, maxp, blockseed)
+	local gennotify = core.get_mapgen_object("gennotify")
+	local dungeons = gennotify and gennotify.dungeon
+	if not dungeons or #dungeons == 0 then return end
+
+	local vm, emin, emax = core.get_mapgen_object("voxelmanip")
+	local area = VoxelArea:new({ MinEdge = emin, MaxEdge = emax })
+	local data = vm:get_data()
+
+	for _, room_center in ipairs(dungeons) do
+		-- Place a chest on the floor at the room center.
+		local cx = room_center.x
+		local cy = room_center.y - 1  -- floor level
+		local cz = room_center.z
+		if area:containsp({x=cx, y=cy, z=cz}) and data[area:index(cx, cy, cz)] == cobble then
+			local above_idx = area:index(cx, cy + 1, cz)
+			if area:containsp({x=cx, y=cy+1, z=cz}) and data[above_idx] == core.CONTENT_AIR then
+				data[above_idx] = c_chest
+			end
+		end
+	end
+	vm:set_data(data)
+end)
+
+core.log("action", "[density_mapgen] mapgen script loaded (trees + dungeon chests)")

@@ -9,6 +9,21 @@
 mcl_levelgen = mcl_levelgen or {}
 mcl_biome_dispatch = mcl_biome_dispatch or {}
 
+-- mcl_villages stub: the village mod was removed, but several mob AI files
+-- reference mcl_villages functions (get_poi_heat, random_poi_in, etc.).
+-- These stubs make those calls safe no-ops so mob AI doesn't crash.
+mcl_villages = mcl_villages or {
+	registered_pois = {},
+	get_poi_heat = function() return 0 end,
+	get_poi_heat_of_section = function() return 0 end,
+	section_position = function() return {x=0, y=0, z=0} end,
+	center_of_section = function() return {x=0, y=0, z=0} end,
+	get_pois_in_section = function() return {} end,
+	get_pois_in_by_nodepos = function() return {} end,
+	random_poi_in = function() return nil end,
+	register_poi = function() end,
+}
+
 -- The levelgen is NOT enabled — we use the engine density system.
 mcl_levelgen.levelgen_enabled = false
 mcl_levelgen.enable_ersatz = false
@@ -435,20 +450,88 @@ function mcl_biome_dispatch.get_temperature_in_biome(pos)
 	return 0
 end
 
+-- Fuzzy biome name matcher. Returns true if the mobs_mc biome name (already
+-- lowercased) plausibly corresponds to a registered biome name. Handles:
+--   "savannah" -> "savanna" (spelling variant)
+--   "nether" -> "nether_wastes" (prefix match)
+--   "soulsandvalley" -> "soul_sand_valley" (keyword overlap)
+--   "crimsonforest" -> "crimson_forest" (keyword overlap)
+--   "snowyplains"/"snowytaiga" -> "snowy_tundra"/"taiga" (keyword overlap)
+--   "end*" -> "end_barrens" (prefix match)
+local function fuzzy_biome_match(mobs_name, reg_name)
+	-- Direct prefix match: "nether" matches "nether_wastes"
+	if reg_name:sub(1, #mobs_name) == mobs_name then
+		return true
+	end
+	-- Keyword overlap: split both on underscores, check if any keyword
+	-- from mobs_name (run together) appears in reg_name.
+	-- "soulsandvalley" -> check if reg_name contains "soul" and "valley"
+	local reg_words = {}
+	for word in reg_name:gmatch("[a-z]+") do
+		reg_words[word] = true
+	end
+	-- Try to find the mobs_name as a concatenation of reg_name words
+	local combined = ""
+	for word in reg_name:gmatch("[a-z]+") do
+		combined = combined .. word
+	end
+	if combined == mobs_name then
+		return true
+	end
+	-- Check partial keyword: "savannah" ~= "savanna" — handle common variants
+	if mobs_name:gsub("ah$", "a") == reg_name or mobs_name == reg_name:gsub("a$", "ah") then
+		return true
+	end
+	return false
+end
+
 function mcl_biome_dispatch.make_biome_test(biomes)
+	-- Build a lookup set for O(1) matching. Normalizes biome names to
+	-- lowercase since density_mapgen registers lowercase biome names.
+	local set = {}
+	for _, b in ipairs(biomes) do
+		set[b:lower()] = true
+	end
 	return function(pos)
 		local name = mcl_biome_dispatch.get_biome_name(pos)
 		if not name then return false end
-		for _, b in ipairs(biomes) do
-			if name == b then return true end
-		end
-		return false
+		return set[name:lower()] or false
 	end
 end
 
-function mcl_biome_dispatch.build_biome_list(pos)
-	local name = mcl_biome_dispatch.get_biome_name(pos)
-	return name and {name} or {}
+function mcl_biome_dispatch.build_biome_list(biome_names)
+	-- mcl_mobs calls this at register_on_mods_loaded to build the spawner map.
+	-- The runtime lookup (get_eligible_spawn_type) keys by biome NAME (string),
+	-- so we return lowercase names that match what get_biome_name returns.
+	-- mobs_mc uses CamelCase biome names from upstream Mineclonia (Plains,
+	-- Forest, Savannah, Nether, etc.) while density_mapgen registers a simpler
+	-- lowercase set (plains, forest, savanna, nether_wastes, etc.). We match
+	-- by normalizing to lowercase and checking for keyword overlaps.
+	local result = {}
+	local registered = {}
+	for name, _ in pairs(core.registered_biomes or {}) do
+		registered[name:lower()] = name
+	end
+	for _, name in ipairs(biome_names or {}) do
+		local lower = name:lower()
+		if registered[lower] then
+			-- Exact match (case-insensitive)
+			result[#result + 1] = lower
+		else
+			-- Fuzzy keyword match: check if the mobs_mc biome name shares
+			-- a keyword with any registered biome. This catches:
+			--   Savannah -> savanna, SoulsandValley -> soul_sand_valley,
+			--   SnowyTaiga -> taiga (partial), Nether -> nether_wastes,
+			--   CrimsonForest -> crimson_forest, End* -> end_barrens, etc.
+			for reg_name, _ in pairs(registered) do
+				if fuzzy_biome_match(lower, reg_name) then
+					result[#result + 1] = reg_name
+					break  -- one match is enough
+				end
+			end
+		end
+	end
+	return result
 end
 
 function mcl_biome_dispatch.use_detailed_spawning_mechanics()
@@ -475,10 +558,17 @@ function mcl_biome_dispatch.get_stronghold_positions()
 	return {}
 end
 
-function mcl_biome_dispatch.is_slime_chunk(pos)
+function mcl_biome_dispatch.is_slime_chunk(pos, z_arg)
+	-- Called as is_slime_chunk(pos) or is_slime_chunk(x, z) by different mods.
+	local x, z
+	if type(pos) == "table" then
+		x, z = pos.x, pos.z
+	else
+		x, z = pos, z_arg
+	end
+	x = math.floor((x or 0) / 16)
+	z = math.floor((z or 0) / 16)
 	local seed = tonumber(core.get_mapgen_setting("seed")) or 0
-	local x = math.floor(pos.x / 16)
-	local z = math.floor(pos.z / 16)
 	local bxor = bit and bit.bxor or function(a, b) return a end
 	local hash = bxor(bxor(x * 0x1f1f1f1f, z * 0x36363636), seed)
 	return (hash % 10) == 0

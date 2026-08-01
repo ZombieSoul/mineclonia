@@ -192,6 +192,11 @@ minetest.register_dimension("overworld", {
 				where = { type = "constant", value = 1.0 },
 				probability = 0.003,   -- beach/ocean biomes
 			},
+			{
+				name = "village",
+				where = { type = "constant", value = 1.0 },
+				probability = 0.0015,  -- rare, ~1 per 10 chunks
+			},
 		},
 	density = {
 		type = "subtract",
@@ -685,5 +690,39 @@ if mcl_mobspawners and mcl_mobspawners.setup_spawner then
 	})
 end
 
+-- Spawn villagers near villages. The mapgen places grass_path blocks
+-- as village roads. When a grass_path block loads near cobble (village
+-- well/houses), spawn 1-2 villagers if there aren't too many nearby.
+if mcl_mobs and mcl_mobs.spawn then
+	local villager_cap = 8  -- max villagers per village area
+	minetest.register_abm({
+		label = "Spawn villagers near villages",
+		nodenames = {"mcl_core:grass_path"},
+		neighbors = {"mcl_core:cobble"},
+		interval = 5,
+		chance = 4,
+		catch_up = false,
+		action = function(pos)
+			-- Count existing villagers nearby
+			local nearby = 0
+			for _, obj in ipairs(minetest.get_objects_inside_radius(pos, 32)) do
+				local ent = obj:get_luaentity()
+				if ent and ent.name == "mobs_mc:villager" then
+					nearby = nearby + 1
+				end
+			end
+			if nearby >= villager_cap then return end
+
+			-- Find a safe spawn spot on top of the grass_path
+			local spawn_pos = {x = pos.x + math.random(-3, 3), y = pos.y + 1, z = pos.z + math.random(-3, 3)}
+			local node = minetest.get_node_or_nil(spawn_pos)
+			local below = minetest.get_node_or_nil({x = spawn_pos.x, y = spawn_pos.y - 1, z = spawn_pos.z})
+			if node and below and (node.name == "air" or node.name == "mcl_core:grass_path") and below.name ~= "air" then
+				minetest.add_entity(spawn_pos, "mobs_mc:villager")
+			end
+		end,
+	})
+end
+
 minetest.log("action", "[density_mapgen] registered 3 density dimensions + " ..
-	"12 biomes + ores + decorations + dungeon loot")
+	"12 biomes + ores + decorations + dungeon loot + village villagers")

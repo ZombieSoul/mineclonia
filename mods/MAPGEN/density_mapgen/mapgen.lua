@@ -84,6 +84,12 @@ local c_sea_lantern = core.get_content_id("mcl_ocean:sea_lantern")
 local c_snowblock = core.get_content_id("mcl_core:snowblock")
 local c_lava = core.get_content_id("mcl_core:lava_source")
 local c_cobble = core.get_content_id("mcl_core:cobble")
+local c_grass_path = core.get_content_id("mcl_core:grass_path")
+local c_grass = core.get_content_id("mcl_core:dirt_with_grass")
+local c_deepslate = core.get_content_id("mcl_deepslate:deepslate")
+local c_deepslate_reinf = core.get_content_id("mcl_deepslate:deepslate_reinforced")
+local c_sculk = core.get_content_id("mcl_sculk:sculk")
+local c_sculk_catalyst = core.get_content_id("mcl_sculk:catalyst")
 
 local function place_desert_well(vm, area, data, cx, cy, cz)
 	-- A 3x3 well, 4 blocks tall, with water in the center.
@@ -551,6 +557,156 @@ local function place_ocean_monument(vm, area, data, cx, cy, cz)
 	-- Guardian spawner in center
 	set(cx, cy+1, cz, c_spawner)
 end
+
+-- Village: a cluster of simple houses with grass-path roads and a
+-- central well. Villagers are spawned by an ABM (server env).
+local function place_village(vm, area, data, cx, cy, cz)
+	local function set(x, y, z, cid)
+		if area:containsp({x=x, y=y, z=z}) then
+			data[area:index(x, y, z)] = cid
+		end
+	end
+	local function fill(x1,y1,z1,x2,y2,z2,cid)
+		for z=z1,z2 do for y=y1,y2 do for x=x1,x2 do set(x,y,z,cid) end end end
+	end
+
+	-- A village is a cluster of 4-6 houses around a central path.
+	-- Each house: 5x4x5, walls = cobble/wood, roof = wood, glass windows.
+	local house_positions = {
+		{-12, -8}, {-12, 8}, {12, -8}, {12, 8}, {0, -14}, {-14, 0}
+	}
+
+	for _, hp in ipairs(house_positions) do
+		local hx, hz = cx + hp[1], cz + hp[2]
+		-- Clear area and place floor
+		fill(hx-2, cy, hz-2, hx+2, cy, hz+2, c_oak_planks)
+		fill(hx-2, cy+1, hz-2, hx+2, cy+3, hz+2, core.CONTENT_AIR)
+
+		-- Walls: cobble
+		for dy = 1, 3 do
+			for dz = -2, 2 do
+				set(hx-2, cy+dy, hz+dz, c_cobble)
+				set(hx+2, cy+dy, hz+dz, c_cobble)
+			end
+			for dx = -2, 2 do
+				set(hx+dx, cy+dy, hz-2, c_cobble)
+				set(hx+dx, cy+dy, hz+2, c_cobble)
+			end
+		end
+
+		-- Windows: glass at eye level
+		set(hx-2, cy+2, hz, c_glass)
+		set(hx+2, cy+2, hz, c_glass)
+		set(hx, cy+2, hz-2, c_glass)
+		set(hx, cy+2, hz+2, c_glass)
+
+		-- Doorway
+		set(hx, cy+1, hz+2, core.CONTENT_AIR)
+		set(hx, cy+2, hz+2, core.CONTENT_AIR)
+
+		-- Roof: wood planks
+		fill(hx-3, cy+4, hz-3, hx+3, cy+4, hz+3, c_oak_wood)
+		-- Roof overhang corners removed for a simpler look
+		set(hx-3, cy+4, hz-3, core.CONTENT_AIR)
+		set(hx+3, cy+4, hz-3, core.CONTENT_AIR)
+		set(hx-3, cy+4, hz+3, core.CONTENT_AIR)
+		set(hx+3, cy+4, hz+3, core.CONTENT_AIR)
+
+		-- Torch inside
+		set(hx, cy+3, hz, c_torch)
+
+		-- Chest with basic loot
+		set(hx-1, cy+1, hz-1, c_chest)
+	end
+
+	-- Central well (same as desert well but with cobble)
+	fill(cx-1, cy, cz-1, cx+1, cy, cz+1, c_cobble)
+	set(cx, cy+1, cz, c_water)
+	for dy = 1, 4 do
+		for _, off in ipairs({{-1,-1},{-1,1},{1,-1},{1,1}}) do
+			set(cx+off[1], cy+dy, cz+off[2], c_cobble)
+		end
+	end
+	for dz = -1, 1 do
+	for dx = -1, 1 do
+		if not (dx==0 and dz==0) then
+			set(cx+dx, cy+4, cz+dz, c_cobble)
+		end
+	end
+	end
+
+	-- Grass path roads connecting houses
+	for _, hp in ipairs(house_positions) do
+		local hx, hz = cx + hp[1], cz + hp[2]
+		-- Path from house to center
+		local dx = (hx > cx) and -1 or (hx < cx) and 1 or 0
+		local dz = (hz > cz) and -1 or (hz < cz) and 1 or 0
+		local px, pz = hx + dx * 3, hz + dz * 3
+		-- Walk toward center
+		while math.abs(px - cx) > 2 or math.abs(pz - cz) > 2 do
+			set(px, cy, pz, c_grass_path)
+			if px < cx then px = px + 1 elseif px > cx then px = px - 1 end
+			if pz < cz then pz = pz + 1 elseif pz > cz then pz = pz - 1 end
+		end
+	end
+
+	-- Lamp posts (fence + torch) at road corners
+	for _, lp in ipairs({{-6,0},{6,0},{0,-6},{0,6}}) do
+		set(cx+lp[1], cy+1, cz+lp[2], c_fence)
+		set(cx+lp[1], cy+2, cz+lp[2], c_fence)
+		set(cx+lp[1], cy+3, cz+lp[2], c_fence)
+		set(cx+lp[1], cy+4, cz+lp[2], c_torch)
+	end
+end
+
+-- Ancient city: deep underground structure with sculk floor, loot
+-- chests, and a reinforced deepslate center.
+local function place_ancient_city(vm, area, data, cx, cy, cz)
+	local function set(x, y, z, cid)
+		if area:containsp({x=x, y=y, z=z}) then
+			data[area:index(x, y, z)] = cid
+		end
+	end
+	local function fill(x1,y1,z1,x2,y2,z2,cid)
+		for z=z1,z2 do for y=y1,y2 do for x=x1,x2 do set(x,y,z,cid) end end end
+	end
+
+	-- Main hall: 16x8x16, carved out of deepslate
+	fill(cx-8, cy, cz-8, cx+8, cy+8, cz+8, core.CONTENT_AIR)
+
+	-- Floor: sculk
+	fill(cx-8, cy, cz-8, cx+8, cy, cz+8, c_sculk)
+
+	-- Walls: deepslate
+	for y = cy+1, cy+8 do
+		for z = cz-8, cz+8 do
+			set(cx-9, y, z, c_deepslate)
+			set(cx+9, y, z, c_deepslate)
+		end
+		for x = cx-8, cx+8 do
+			set(x, y, cz-9, c_deepslate)
+			set(x, y, cz+9, c_deepslate)
+		end
+	end
+	-- Ceiling
+	fill(cx-9, cy+9, cz-9, cx+9, cy+9, cz+9, c_deepslate)
+
+	-- Central pillar: reinforced deepslate (indestructible)
+	fill(cx-1, cy+1, cz-1, cx+1, cy+4, cz+1, c_deepslate_reinf)
+
+	-- Loot chests
+	set(cx-5, cy+1, cz-5, c_chest)
+	set(cx+5, cy+1, cz-5, c_chest)
+	set(cx-5, cy+1, cz+5, c_chest)
+	set(cx+5, cy+1, cz+5, c_chest)
+
+	-- Sculk catalysts (atmospheric)
+	set(cx-4, cy+1, cz, c_sculk_catalyst)
+	set(cx+4, cy+1, cz, c_sculk_catalyst)
+
+	-- Soul sand patches (spooky lighting)
+	set(cx, cy+1, cz-6, c_sand) -- placeholder for soul sand if available
+end
 -- This is a SINGLE function slot — all zone types must be handled here.
 ----------------------------------------------------------------------
 core.register_on_feature_placement(function(vm, hits)
@@ -638,6 +794,16 @@ core.register_on_feature_placement(function(vm, hits)
 			if surf_cid ~= c_sand and surf_cid ~= c_water then goto next_hit end
 			place_shipwreck(vm, area, data, hit.x, hit.y, hit.z)
 			modified = true
+
+		elseif hit.zone == "village" then
+			-- Villages generate on grass or podzol (not sand, water, or snow)
+			local surf_idx = area:index(hit.x, hit.y, hit.z)
+			local surf_cid = data[surf_idx]
+			if surf_cid ~= c_grass and surf_cid ~= c_podzol then
+				goto next_hit
+			end
+			place_village(vm, area, data, hit.x, hit.y, hit.z)
+			modified = true
 		end
 		::next_hit::
 	end
@@ -710,6 +876,23 @@ core.register_on_generated(function(genvm, minp, maxp, blockseed)
 		end
 		if cy then
 			place_mineshaft(vm, area, data, cx, cy, cz)
+			modified = true
+		end
+	end
+
+	-- Ancient city: extremely rare, deepest underground (~1 per 200 chunks)
+	if minp.y <= 0 and pr:next(1, 200) == 1 then
+		local cx = math.floor((minp.x + maxp.x) / 2)
+		local cz = math.floor((minp.z + maxp.z) / 2)
+		local cy = nil
+		for y = math.min(maxp.y, 0), minp.y, -1 do
+			if area:contains(cx, y, cz) and data[area:index(cx, y, cz)] == c_stone then
+				cy = y
+				break
+			end
+		end
+		if cy then
+			place_ancient_city(vm, area, data, cx, cy, cz)
 			modified = true
 		end
 	end

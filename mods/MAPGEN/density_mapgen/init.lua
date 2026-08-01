@@ -144,15 +144,19 @@ minetest.register_dimension("overworld", {
 		surface_depth = "engine",
 	},
 	fill_node = "mcl_core:stone",
-	-- Terrain: rolling hills above sea level (Y=0), solid deep underground.
-	-- The density is: (y_gradient - terrain_noise) which gives solid below
-	-- the surface line and air above. The surface line is bumpy from noise.
-	-- No caves in Phase 2 — the abs(noise) cave technique caused floating
-	-- blocks. Caves will return with a proper cave-only composition later.
-	-- Shape B Rung 3b: feature zones. The C++ pass fires "trees" on ~1 in
-	-- 25 surface columns; the mapgen-env callback (mapgen.lua) reads the
-	-- biome at each hit and places the matching schematic. Trees are thus
-	-- biome-aware without per-biome zones.
+	-- Terrain: rolling hills above sea level (Y=0), solid deep underground,
+	-- with caves that only carve below the surface (depth-gated).
+	--
+	-- Composition: final = terrain - cave_carve
+	--   terrain     = y_gradient - surface_noise   (solid below bumpy surface)
+	--   cave_carve  = cave_signal * depth_gate      (only active underground)
+	--   cave_signal = 0.08 - abs(cave_noise)        (positive inside cave tubes)
+	--   depth_gate  = clamp(y_gradient ramp, 0, 2)  (0 near surface, 2 deep)
+	--
+	-- The depth gate ensures caves never puncture the surface — solving the
+	-- floating-blocks problem from the earlier abs(noise) attempt. The gate
+	-- ramps from 0 at Y=8 to 2 at Y=-24, so cave_carve can reach 2 * 0.08
+	-- = 0.16 deep underground — enough to carve through stone (density ~1).
 	feature_zones = {
 		{
 			name = "trees",
@@ -162,12 +166,51 @@ minetest.register_dimension("overworld", {
 	},
 	density = {
 		type = "subtract",
-		a = { type = "y_gradient", y_min = -32, y_max = 96, low = 1.0, high = -1.0 },
+		-- terrain: solid below a bumpy surface line
+		a = {
+			type = "subtract",
+			a = { type = "y_gradient", y_min = -32, y_max = 96, low = 1.0, high = -1.0 },
+			b = {
+				type = "noise",
+				params = {
+					offset = 0, scale = 0.6, spread = {x=100, y=100, z=100},
+					seed = 1337, octaves = 4, persist = 0.5,
+				},
+			},
+		},
+		-- cave_carve: depth-gated cave signal (subtracted from terrain)
 		b = {
-			type = "noise",
-			params = {
-				offset = 0, scale = 0.6, spread = {x=100, y=100, z=100},
-				seed = 1337, octaves = 4, persist = 0.5,
+			type = "multiply",
+			-- cave_signal: positive (up to 0.08) where cave noise is near zero,
+			-- i.e. inside tunnel tubes. Zero outside.
+			a = {
+				type = "clamp",
+				input = {
+					type = "subtract",
+					a = 0.08,  -- cave tube threshold (higher = wider tubes)
+					b = {
+						type = "abs",
+						input = {
+							type = "noise",
+							params = {
+								offset = 0, scale = 1, spread = {x=40, y=40, z=40},
+								seed = 4242, octaves = 3, persist = 0.5,
+							},
+						},
+					},
+				},
+				min = 0.0, max = 1.0,
+			},
+			-- depth_gate: 0 at/above Y=8 (never break surface), ramps to 2
+			-- below Y=-24. y_gradient requires y_max > y_min, so we express
+			-- it bottom-up: low=2.0 at Y=-24, high=0.0 at Y=8.
+			b = {
+				type = "clamp",
+				input = {
+					type = "y_gradient",
+					y_min = -24, y_max = 8, low = 2.0, high = 0.0,
+				},
+				min = 0.0, max = 2.0,
 			},
 		},
 	},

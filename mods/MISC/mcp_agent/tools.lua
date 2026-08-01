@@ -98,14 +98,17 @@ end
 
 function M.get_node(p)
 	local pos = { x = p.x, y = p.y, z = p.z }
-	local n = core.get_node_or_nil(pos)
+	-- Forward optional dim (name or id) so queries hit the correct dimension's map.
+	-- Without it, the HTTP callback context defaults to overworld.
+	local n = core.get_node_or_nil(pos, p.dim)
 	if not n then return { name = "ignore" } end
 	return { name = n.name, param1 = n.param1, param2 = n.param2 }
 end
 
 function M.get_nodes(p)
 	local p1, p2 = vec(p.pos1), vec(p.pos2)
-	local vm = core.get_voxel_manip(p1, p2)
+	-- Pass dim as 3rd arg so the VoxelManip binds to the right dimension's map.
+	local vm = core.get_voxel_manip(p1, p2, p.dim)
 	local data = vm:get_data()
 	local minp, maxp = vm:get_emerged_area()
 	local name_of = build_name_cache()
@@ -300,7 +303,7 @@ function M.terrain_slice(p)
 		slab1 = { x = p1.x, y = p1.y, z = fixed }
 		slab2 = { x = p2.x, y = p2.y, z = fixed }
 	end
-	local vm = core.get_voxel_manip(slab1, slab2)
+	local vm = core.get_voxel_manip(slab1, slab2, p.dim)
 	local data = vm:get_data()
 	local minp, maxp = vm:get_emerged_area()
 	local va = VoxelArea:new({ MinEdge = minp, MaxEdge = maxp })
@@ -491,8 +494,10 @@ function M.spawn_outcome(p)
 	end
 
 	-- Sample the column: ground node at spawn_y, plus 2 headroom nodes above.
+	-- Forward the dimension so we sample the correct dimension's map.
+	local dim = p.dim_name or (dim_name == "nether" and 1) or (dim_name == "end" and 2) or 0
 	local function node_at(x, y, z)
-		local n = core.get_node_or_nil({ x = x, y = y, z = z })
+		local n = core.get_node_or_nil({ x = x, y = y, z = z }, dim)
 		return n and n.name or "ignore"
 	end
 	local sx, sy, sz = spawn_pos.x, spawn_pos.y, spawn_pos.z

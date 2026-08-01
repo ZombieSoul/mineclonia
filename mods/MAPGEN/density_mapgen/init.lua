@@ -450,6 +450,16 @@ minetest.register_dimension("end", {
 				where = { type = "constant", value = 1.0 },
 				probability = 0.005,  -- MC spacing=20, end only
 			},
+			{
+				name = "end_spike",
+				where = { type = "constant", value = 1.0 },
+				probability = 0.01,   -- obsidian pillars on main island
+			},
+			{
+				name = "end_gateway",
+				where = { type = "constant", value = 1.0 },
+				probability = 0.002,  -- rare gateway portals
+			},
 		},
 	})
 

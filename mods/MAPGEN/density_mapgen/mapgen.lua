@@ -1122,6 +1122,18 @@ core.register_on_feature_placement(function(vm, hits)
 			place_end_city(vm, area, data, hit.x, hit.y, hit.z)
 			modified = true
 
+		elseif hit.zone == "end_spike" then
+			local surf_idx = area:index(hit.x, hit.y, hit.z)
+			if data[surf_idx] ~= c_end_stone then goto next_hit end
+			place_end_spike(vm, area, data, hit.x, hit.y, hit.z)
+			modified = true
+
+		elseif hit.zone == "end_gateway" then
+			local surf_idx = area:index(hit.x, hit.y, hit.z)
+			if data[surf_idx] ~= c_end_stone then goto next_hit end
+			place_end_gateway(vm, area, data, hit.x, hit.y, hit.z)
+			modified = true
+
 		elseif hit.zone == "ocean_monument" then
 			-- Ocean monuments place on sand underwater (ocean floor)
 			local surf_idx = area:index(hit.x, hit.y, hit.z)

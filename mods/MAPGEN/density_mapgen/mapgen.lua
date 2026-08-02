@@ -957,21 +957,48 @@ local function place_fossil(vm, area, data, cx, cy, cz)
 	set(cx+6,cy+1,cz,c_coalblock) -- eye socket
 end
 
--- End spike: tall obsidian pillar (main End island).
+-- End spikes: a ring of 10 obsidian pillars of varying heights, plus
+-- a central end fountain bed. Generates as ONE structure from one hit.
+-- This is the main island centerpiece, not individual scattered pillars.
 local function place_end_spike(vm, area, data, cx, cy, cz)
 	local function set(x,y,z,cid) if area:containsp({x=x,y=y,z=z}) then data[area:index(x,y,z)]=cid end end
-	local r = 3
-	for dy=0,20 do
-		for dz=-r,r do
-		for dx=-r,r do
-			if dx*dx+dz*dz <= r*r then
-				set(cx+dx,cy+dy,cz+dz,c_obsidian)
+	-- 10 pillars in a ring around the anchor, varying heights (like vanilla).
+	-- Heights are surface-relative so they don't depend on absolute Y.
+	local ring_radius = 20
+	local heights = { 10, 12, 13, 14, 16, 18, 19, 20, 22, 24 }  -- above surface
+	for i = 1, 10 do
+		local angle = (i - 1) * (2 * math.pi / 10)
+		local px = cx + math.floor(ring_radius * math.cos(angle) + 0.5)
+		local pz = cz + math.floor(ring_radius * math.sin(angle) + 0.5)
+		local pillar_r = 2
+		local h = heights[i]
+		-- Pillar stands on the surface at its own (px, pz), not the anchor's cy.
+		-- Find this pillar's base surface (scan down from anchor cy for end stone).
+		local base_y = cy
+		for y = cy + 8, cy - 8, -1 do
+			if area:contains(px, y, pz) then
+				local c = data[area:index(px, y, pz)]
+				if c == c_end_stone then base_y = y; break end
 			end
 		end
+		if area:contains(px, base_y, pz) and
+				data[area:index(px, base_y, pz)] == c_end_stone then
+			for dy = 0, h do
+				for dz = -pillar_r, pillar_r do
+				for dx = -pillar_r, pillar_r do
+					if dx*dx + dz*dz <= pillar_r*pillar_r then
+						set(px+dx, base_y+dy, pz+dz, c_obsidian)
+					end
+				end
+				end
+			end
+			-- iron bars cage on top (vanilla detail)
+			set(px, base_y+h+1, pz, c_obsidian)
 		end
 	end
-	-- bedrock base
-	for dz=-r-1,r+1 do for dx=-r-1,r+1 do set(cx+dx,cy-1,cz+dz,c_obsidian) end end
+	-- Central end fountain: small obsidian+bedrock basin
+	for dz=-2,2 do for dx=-2,2 do set(cx+dx,cy,cz+dz,c_obsidian) end end
+	set(cx,cy+1,cz,core.CONTENT_AIR)
 end
 
 -- End gateway: small bedrock portal structure.
@@ -1123,6 +1150,11 @@ core.register_on_feature_placement(function(vm, hits)
 			modified = true
 
 		elseif hit.zone == "end_spike" then
+			-- End spikes are a one-shot global feature: 10 fixed obsidian
+			-- pillars around (0,0) on the main end island. Only place from
+			-- the chunk that contains the origin; the radial ring is fixed.
+			local dist = math.sqrt(hit.x * hit.x + hit.z * hit.z)
+			if dist > 48 then goto next_hit end  -- not the main-island chunk
 			local surf_idx = area:index(hit.x, hit.y, hit.z)
 			if data[surf_idx] ~= c_end_stone then goto next_hit end
 			place_end_spike(vm, area, data, hit.x, hit.y, hit.z)

@@ -189,86 +189,102 @@ minetest.register_dimension("overworld", {
 	-- carve is 2.0 — well above terrain density, guaranteeing air pockets.
 	-- The depth gate ramps from 0 at Y=8 (surface protected) to 4 at Y=-20.
 	feature_zones = {
+		-- Trees are DECORATIONS: many per chunk, per-column probability.
 		{
 			name = "trees",
 			where = { type = "constant", value = 1.0 },
-			probability = 0.04,
+			probability = 0.04,        -- per-column: ~256 trees/chunk in forest
+			-- per_chunk defaults to false
 		},
+		-- Everything below is a STRUCTURE: per_chunk = true, at most ONE per chunk.
 		{
 			name = "desert_well",
 			where = { type = "constant", value = 1.0 },
-			probability = 0.01,
+			per_chunk = true,
+			probability = 0.05,        -- ~5% of desert chunks get a well
 		},
 		{
 			name = "desert_temple",
 			where = { type = "constant", value = 1.0 },
-			chunk_grid_spacing = 7,  -- MC spacing=32 chunks / ~5 = 7 mapgen chunks
-			probability = 0.01,     -- ~1 per eligible chunk (if desert biome matches)
+			per_chunk = true,
+			chunk_grid_spacing = 7,    -- MC spacing=32 chunks / ~5 = 7 mapgen chunks
+			probability = 0.6,         -- 60% of grid-eligible chunks → ~1 per 80 chunks
 		},
 		{
 			name = "ruined_portal",
 			where = { type = "constant", value = 1.0 },
-			chunk_grid_spacing = 8,  -- MC spacing=40
-			probability = 0.01,
+			per_chunk = true,
+			chunk_grid_spacing = 8,    -- MC spacing=40
+			probability = 0.7,
 		},
 		{
 			name = "igloo",
 			where = { type = "constant", value = 1.0 },
-			chunk_grid_spacing = 7,  -- MC spacing=32
-			probability = 0.01,
+			per_chunk = true,
+			chunk_grid_spacing = 7,    -- MC spacing=32
+			probability = 0.4,
 		},
 		{
 			name = "shipwreck",
 			where = { type = "constant", value = 1.0 },
-			chunk_grid_spacing = 5,  -- MC spacing=24
-			probability = 0.02,
+			per_chunk = true,
+			chunk_grid_spacing = 5,    -- MC spacing=24
+			probability = 0.6,
 		},
 		{
 			name = "village",
 			where = { type = "constant", value = 1.0 },
-			chunk_grid_spacing = 7,  -- MC spacing=34
-			probability = 0.005,    -- lower because village is large
+			per_chunk = true,
+			chunk_grid_spacing = 7,    -- MC spacing=34
+			probability = 0.5,
 		},
 		{
 			name = "ocean_monument",
 			where = { type = "constant", value = 1.0 },
-			chunk_grid_spacing = 7,  -- MC spacing=32
-			probability = 0.005,
+			per_chunk = true,
+			chunk_grid_spacing = 7,    -- MC spacing=32
+			probability = 0.4,
 		},
 		{
 			name = "jungle_temple",
 			where = { type = "constant", value = 1.0 },
-			chunk_grid_spacing = 7,  -- MC spacing=32
-			probability = 0.01,
+			per_chunk = true,
+			chunk_grid_spacing = 7,    -- MC spacing=32
+			probability = 0.5,
 		},
 		{
 			name = "swamp_hut",
 			where = { type = "constant", value = 1.0 },
-			chunk_grid_spacing = 7,  -- MC spacing=32
-			probability = 0.01,
+			per_chunk = true,
+			chunk_grid_spacing = 7,    -- MC spacing=32
+			probability = 0.5,
 		},
 		{
 			name = "pillager_outpost",
 			where = { type = "constant", value = 1.0 },
-			chunk_grid_spacing = 7,  -- MC spacing=32
-			probability = 0.005,
+			per_chunk = true,
+			chunk_grid_spacing = 7,    -- MC spacing=32
+			probability = 0.3,
 		},
 		{
 			name = "woodland_mansion",
 			where = { type = "constant", value = 1.0 },
-			chunk_grid_spacing = 16, -- MC spacing=80
-			probability = 0.003,
+			per_chunk = true,
+			chunk_grid_spacing = 16,   -- MC spacing=80
+			probability = 0.3,
 		},
 		{
 			name = "ocean_ruins",
 			where = { type = "constant", value = 1.0 },
-			chunk_grid_spacing = 4,  -- MC spacing=20
-			probability = 0.02,
+			per_chunk = true,
+			chunk_grid_spacing = 4,    -- MC spacing=20
+			probability = 0.5,
 		},
 		{
 			name = "buried_treasure",
 			where = { type = "constant", value = 1.0 },
-			probability = 0.001,     -- no grid lock, MC spacing=1
+			per_chunk = true,
+			probability = 0.005,       -- no grid lock, MC spacing=1, but still per-chunk
 		},
 	},
 	density = {
@@ -374,19 +390,22 @@ minetest.register_dimension("nether", {
 		{
 			name = "nether_fortress",
 			where = { type = "constant", value = 1.0 },
+			per_chunk = true,
 			chunk_grid_spacing = 6,  -- MC spacing=27 chunks / ~5 = 6
-			probability = 0.005,
+			probability = 0.5,       -- 50% of grid-eligible chunks
 		},
 		{
 			name = "bastion_remnant",
 			where = { type = "constant", value = 1.0 },
+			per_chunk = true,
 			chunk_grid_spacing = 6,  -- MC spacing=27
-			probability = 0.003,
+			probability = 0.4,
 		},
 		{
 			name = "nether_fossil",
 			where = { type = "constant", value = 1.0 },
-			probability = 0.002,     -- no grid lock, common in soul sand
+			per_chunk = true,
+			probability = 0.03,      -- ~3% of soul-sand chunks
 		},
 	},
 })
@@ -457,26 +476,32 @@ minetest.register_dimension("end", {
 		},
 		-- End cities: rare structures on end stone islands with purpur
 		-- architecture, end rods, and loot. MC spacing=20 chunks.
-		-- End islands are small (~50-100 surface columns), so probabilities
-		-- must be extremely low to avoid clustering.
 		feature_zones = {
 			{
 				name = "end_city",
 				where = { type = "constant", value = 1.0 },
+				per_chunk = true,
 				chunk_grid_spacing = 4,  -- MC spacing=20 chunks / ~5 = 4
-				probability = 0.01,     -- ~1 per eligible end-stone chunk
+				probability = 0.6,       -- 60% of grid-eligible end-stone chunks
 			},
 			{
+				-- End spikes (obsidian pillars) are a SPECIAL CASE: in Minecraft
+				-- exactly 10 pillars generate at FIXED positions around (0,0) on
+				-- the main end island. The density-function primitives can't
+				-- express "within radius R of origin", so we fire anywhere and
+				-- let the Lua callback gate on distance from origin (only the
+				-- chunk containing the main island will actually place them).
 				name = "end_spike",
 				where = { type = "constant", value = 1.0 },
-				chunk_grid_spacing = 20, -- very rare, ONE per large area
-				probability = 0.05,
+				per_chunk = true,
+				probability = 1.0,       -- Lua callback decides whether to place
 			},
 			{
 				name = "end_gateway",
 				where = { type = "constant", value = 1.0 },
+				per_chunk = true,
 				chunk_grid_spacing = 10, -- rare
-				probability = 0.02,
+				probability = 0.4,
 			},
 		},
 	})

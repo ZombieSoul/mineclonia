@@ -192,72 +192,83 @@ minetest.register_dimension("overworld", {
 		{
 			name = "trees",
 			where = { type = "constant", value = 1.0 },
-			probability = 0.04,    -- ~1 in 25 surface columns
+			probability = 0.04,
 		},
 		{
 			name = "desert_well",
 			where = { type = "constant", value = 1.0 },
-			probability = 0.01,    -- MC: structure-like feature, uncommon
+			probability = 0.01,
 		},
 		{
 			name = "desert_temple",
 			where = { type = "constant", value = 1.0 },
-			probability = 0.002,   -- MC spacing=32, desert only
+			chunk_grid_spacing = 7,  -- MC spacing=32 chunks / ~5 = 7 mapgen chunks
+			probability = 0.01,     -- ~1 per eligible chunk (if desert biome matches)
 		},
 		{
 			name = "ruined_portal",
 			where = { type = "constant", value = 1.0 },
-			probability = 0.003,   -- MC spacing=40, all biomes
+			chunk_grid_spacing = 8,  -- MC spacing=40
+			probability = 0.01,
 		},
 		{
 			name = "igloo",
 			where = { type = "constant", value = 1.0 },
-			probability = 0.001,   -- MC spacing=32, snowy only
+			chunk_grid_spacing = 7,  -- MC spacing=32
+			probability = 0.01,
 		},
 		{
 			name = "shipwreck",
 			where = { type = "constant", value = 1.0 },
-			probability = 0.002,   -- MC spacing=24, beach only
+			chunk_grid_spacing = 5,  -- MC spacing=24
+			probability = 0.02,
 		},
 		{
 			name = "village",
 			where = { type = "constant", value = 1.0 },
-			probability = 0.0005,  -- MC spacing=34, grass biomes
+			chunk_grid_spacing = 7,  -- MC spacing=34
+			probability = 0.005,    -- lower because village is large
 		},
 		{
 			name = "ocean_monument",
 			where = { type = "constant", value = 1.0 },
-			probability = 0.001,   -- MC spacing=32, deep ocean only
+			chunk_grid_spacing = 7,  -- MC spacing=32
+			probability = 0.005,
 		},
 		{
 			name = "jungle_temple",
 			where = { type = "constant", value = 1.0 },
-			probability = 0.002,   -- MC spacing=32, jungle only
+			chunk_grid_spacing = 7,  -- MC spacing=32
+			probability = 0.01,
 		},
 		{
 			name = "swamp_hut",
 			where = { type = "constant", value = 1.0 },
-			probability = 0.002,   -- MC spacing=32, swamp only
+			chunk_grid_spacing = 7,  -- MC spacing=32
+			probability = 0.01,
 		},
 		{
 			name = "pillager_outpost",
 			where = { type = "constant", value = 1.0 },
-			probability = 0.0008,  -- MC spacing=32, grass biomes
+			chunk_grid_spacing = 7,  -- MC spacing=32
+			probability = 0.005,
 		},
 		{
 			name = "woodland_mansion",
 			where = { type = "constant", value = 1.0 },
-			probability = 0.0003,  -- MC spacing=80, very rare
+			chunk_grid_spacing = 16, -- MC spacing=80
+			probability = 0.003,
 		},
 		{
 			name = "ocean_ruins",
 			where = { type = "constant", value = 1.0 },
-			probability = 0.003,   -- MC spacing=20, ocean only
+			chunk_grid_spacing = 4,  -- MC spacing=20
+			probability = 0.02,
 		},
 		{
 			name = "buried_treasure",
 			where = { type = "constant", value = 1.0 },
-			probability = 0.004,   -- MC spacing=1, beach only
+			probability = 0.001,     -- no grid lock, MC spacing=1
 		},
 	},
 	density = {
@@ -363,17 +374,19 @@ minetest.register_dimension("nether", {
 		{
 			name = "nether_fortress",
 			where = { type = "constant", value = 1.0 },
-			probability = 0.0008,  -- MC spacing=27
+			chunk_grid_spacing = 6,  -- MC spacing=27 chunks / ~5 = 6
+			probability = 0.005,
 		},
 		{
 			name = "bastion_remnant",
 			where = { type = "constant", value = 1.0 },
-			probability = 0.0006,  -- MC spacing=27, shares with fortress
+			chunk_grid_spacing = 6,  -- MC spacing=27
+			probability = 0.003,
 		},
 		{
 			name = "nether_fossil",
 			where = { type = "constant", value = 1.0 },
-			probability = 0.003,   -- MC spacing=2 (soul sand valley)
+			probability = 0.002,     -- no grid lock, common in soul sand
 		},
 	},
 })
@@ -443,22 +456,27 @@ minetest.register_dimension("end", {
 			},
 		},
 		-- End cities: rare structures on end stone islands with purpur
-		-- architecture, end rods, and loot. MC spacing=20.
+		-- architecture, end rods, and loot. MC spacing=20 chunks.
+		-- End islands are small (~50-100 surface columns), so probabilities
+		-- must be extremely low to avoid clustering.
 		feature_zones = {
 			{
 				name = "end_city",
 				where = { type = "constant", value = 1.0 },
-				probability = 0.005,  -- MC spacing=20, end only
+				chunk_grid_spacing = 4,  -- MC spacing=20 chunks / ~5 = 4
+				probability = 0.01,     -- ~1 per eligible end-stone chunk
 			},
 			{
 				name = "end_spike",
 				where = { type = "constant", value = 1.0 },
-				probability = 0.01,   -- obsidian pillars on main island
+				chunk_grid_spacing = 20, -- very rare, ONE per large area
+				probability = 0.05,
 			},
 			{
 				name = "end_gateway",
 				where = { type = "constant", value = 1.0 },
-				probability = 0.002,  -- rare gateway portals
+				chunk_grid_spacing = 10, -- rare
+				probability = 0.02,
 			},
 		},
 	})

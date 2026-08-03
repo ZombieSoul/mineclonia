@@ -104,6 +104,45 @@ local c_blackstone = core.get_content_id("mcl_blackstone:blackstone")
 local c_basalt = core.get_content_id("mcl_blackstone:basalt")
 local c_copper_grate = core.get_content_id("mcl_copper:block_grate")
 local c_trial_spawner = core.get_content_id("mcl_trial_spawners:trialspawner")
+local c_nether_brick_fence = core.get_content_id("mcl_fences:nether_brick_fence")
+local c_nether_wart = core.get_content_id("mcl_nether:nether_wart")
+local c_soulsand = core.get_content_id("mcl_nether:soul_sand")
+local c_oak_fence = core.get_content_id("mcl_fences:oak_fence")
+local c_hay = core.get_content_id("mcl_farming:hay_block")
+local c_wheat = core.get_content_id("mcl_farming:wheat")
+local c_carrot = core.get_content_id("mcl_farming:carrot")
+local c_farmland = core.get_content_id("mcl_farming:soil")
+local c_bell = core.get_content_id("mcl_bells:bell")
+local c_lantern = core.get_content_id("mcl_lanterns:lantern_floor")
+local c_polished_blackstone = core.get_content_id("mcl_blackstone:blackstone_polished")
+local c_blackstone_bricks = core.get_content_id("mcl_blackstone:blackstone_brick_polished")
+local c_goldblock = core.get_content_id("mcl_core:goldblock")
+local c_magma = core.get_content_id("mcl_nether:magma")
+local c_crying_obsidian = core.get_content_id("mcl_core:crying_obsidian")
+
+-- Shared structure-building helpers. Each builder gets a local set()/fill()
+-- closure bound to the vmanip area+data so it can't accidentally write outside
+-- the emerged region. These are reused by every place_* function below.
+local function make_set(area, data)
+	return function(x, y, z, cid)
+		if area:containsp({x=x, y=y, z=z}) then
+			data[area:index(x, y, z)] = cid
+		end
+	end
+end
+local function make_fill(area, data)
+	return function(x1, y1, z1, x2, y2, z2, cid)
+		for z = z1, z2 do
+		for y = y1, y2 do
+		for x = x1, x2 do
+			if area:containsp({x=x, y=y, z=z}) then
+				data[area:index(x, y, z)] = cid
+			end
+		end
+		end
+		end
+	end
+end
 
 local function place_desert_well(vm, area, data, cx, cy, cz)
 	-- A 3x3 well, 4 blocks tall, with water in the center.
@@ -139,120 +178,215 @@ end
 -- Place a nether fortress: a cross-shaped structure with corridors,
 -- a central blaze spawner room, and nether brick architecture.
 -- Size: ~24x24 footprint, 8 blocks tall.
-local function place_nether_fortress(vm, area, data, cx, cy, cz)
-	local function set(x, y, z, cid)
-		if area:containsp({x=x, y=y, z=z}) then
-			data[area:index(x, y, z)] = cid
+-- ============================================================================
+-- NETHER FORTRESS — multi-part procedural complex
+-- Minecraft fortresses grow from a central 4-way crossing. Corridors extend
+-- outward, occasionally interrupted by rooms (blaze spawner platforms, wart
+-- gardens, staircases). We build a deterministic layout from the anchor using
+-- a seeded PRNG so the same chunk always produces the same fortress.
+-- ============================================================================
+local function place_nether_fortress(vm, area, data, cx, cy, cz, seed)
+	local set = make_set(area, data)
+	local fill = make_fill(area, data)
+	local pr = PseudoRandom((seed or 0) % 1000000)
+
+	-- Material palette
+	local NB = c_nether_brick       -- nether brick block (walls, floor)
+	local NBF = c_nether_brick_fence
+	local AIR = core.CONTENT_AIR
+
+	-- Build an enclosed corridor segment from (x1,y,z1) to (x2,y,z2) along
+	-- the X or Z axis. 7-wide internal (3 blocks tall), walls=floor=ceiling=NB.
+	-- dir: "x" or "z". length is the distance along that axis.
+	local function corridor(ox, oz, dir, length, oy)
+		oy = oy or cy
+		local hw = 2  -- half-width: corridor is 5 wide (walls at ±2)
+		if dir == "x" then
+			local x1, x2 = math.min(ox, ox+length), math.max(ox, ox+length)
+			-- carve + floor + ceiling
+			fill(x1, oy+1, oz-hw+1, x2, oy+3, oz+hw-1, AIR)
+			fill(x1, oy,   oz-hw,   x2, oy,   oz+hw,   NB)
+			fill(x1, oy+4, oz-hw,   x2, oy+4, oz+hw,   NB)
+			-- walls
+			for x = x1, x2 do
+				for y = oy+1, oy+3 do
+					set(x, y, oz-hw, NB)
+					set(x, y, oz+hw, NB)
+				end
+			end
+		else
+			local z1, z2 = math.min(oz, oz+length), math.max(oz, oz+length)
+			fill(ox-hw+1, oy+1, z1, ox+hw-1, oy+3, z2, AIR)
+			fill(ox-hw,   oy,   z1, ox+hw,   oy,   z2, NB)
+			fill(ox-hw,   oy+4, z1, ox+hw,   oy+4, z2, NB)
+			for z = z1, z2 do
+				for y = oy+1, oy+3 do
+					set(ox-hw, y, z, NB)
+					set(ox+hw, y, z, NB)
+				end
+			end
 		end
 	end
-	local function fill(x1, y1, z1, x2, y2, z2, cid)
-		for z = z1, z2 do
-		for y = y1, y2 do
-		for x = x1, x2 do
-			set(x, y, z, cid)
+
+	-- Blaze spawner platform: a fenced outdoor platform with the spawner.
+	local function blaze_platform(ox, oz, oy)
+		oy = oy or cy
+		local r = 5
+		-- floor
+		fill(ox-r, oy, oz-r, ox+r, oy, oz+r, NB)
+		-- clear above
+		fill(ox-r, oy+1, oz-r, ox+r, oy+5, oz+r, AIR)
+		-- corner pillars with nether-brick fences
+		for _, off in ipairs({{-r,-r},{-r,r},{r,-r},{r,r}}) do
+			for dy = 1, 5 do
+				set(ox+off[1], oy+dy, oz+off[2], NBF)
+			end
+			-- solid corner post
+			for dy = 0, 6 do
+				set(ox+off[1], oy+dy, oz+off[2], dy < 1 and NB or (dy > 5 and NB or NBF))
+			end
 		end
+		-- blaze spawner in center
+		set(ox, oy+1, oz, c_spawner)
+		-- glowstone lighting
+		set(ox, oy+6, oz, c_glowstone)
+	end
+
+	-- Nether wart garden: soul sand patch with wart, enclosed by stairs.
+	local function wart_garden(ox, oz, oy)
+		oy = oy or cy
+		local r = 3
+		fill(ox-r, oy, oz-r, ox+r, oy, oz+r, c_soulsand)
+		-- wart on top
+		for dz = -r+1, r-1 do
+		for dx = -r+1, r-1 do
+			set(ox+dx, oy+1, oz+dz, c_nether_wart)
+		end
+		end
+		-- surrounding nether brick floor
+		fill(ox-r-1, oy, oz-r-1, ox+r+1, oy, oz+r+1, NB)
+		fill(ox-r-1, oy, oz-r-1, ox+r+1, oy, oz-r-1, NB)
+		fill(ox-r-1, oy, oz+r+1, ox+r+1, oy, oz+r+1, NB)
+		fill(ox-r-1, oy, oz-r-1, ox-r-1, oy, oz+r+1, NB)
+		fill(ox+r+1, oy, oz-r-1, ox+r+1, oy, oz+r+1, NB)
+		-- re-apply soul sand (overdrawn by border)
+		fill(ox-r, oy, oz-r, ox+r, oy, oz+r, c_soulsand)
+		for dz = -r+1, r-1 do
+		for dx = -r+1, r-1 do
+			set(ox+dx, oy+1, oz+dz, c_nether_wart)
 		end
 		end
 	end
 
-	-- Clear interior air first (carve out netherrack)
-	fill(cx-10, cy+1, cz-3, cx+10, cy+5, cz+3, core.CONTENT_AIR)
-	fill(cx-3, cy+1, cz-10, cx+3, cy+5, cz+10, core.CONTENT_AIR)
-
-	-- Floor: nether brick
-	fill(cx-10, cy, cz-3, cx+10, cy, cz+3, c_nether_brick)
-	fill(cx-3, cy, cz-10, cx+3, cy, cz+10, c_nether_brick)
-
-	-- Ceiling: nether brick
-	fill(cx-10, cy+6, cz-3, cx+10, cy+6, cz+3, c_nether_brick)
-	fill(cx-3, cy+6, cz-10, cx+3, cy+6, cz+10, c_nether_brick)
-
-	-- Outer walls along the X-corridor (Z=-3 and Z=3)
-	for x = cx-10, cx+10 do
-		for y = cy+1, cy+5 do
-			set(x, y, cz-4, c_nether_brick)
-			set(x, y, cz+4, c_nether_brick)
-		end
-	end
-	-- Outer walls along the Z-corridor (X=-3 and X=3)
-	for z = cz-10, cz+10 do
-		for y = cy+1, cy+5 do
-			set(cx-4, y, z, c_nether_brick)
-			set(cx+4, y, z, c_nether_brick)
-		end
+	-- Lava well: a small 3x3 well of lava in the floor (the fortress hub
+	-- landmark in Minecraft). Returns nothing; modifies in place.
+	local function lava_well(ox, oz, oy)
+		fill(ox-1, oy,   oz-1, ox+1, oy,   oz+1, NB)
+		fill(ox-1, oy+1, oz-1, ox+1, oy+1, oz+1, c_nether_lava)
+		set(ox, oy+1, oz, c_nether_lava)
 	end
 
-	-- End caps: close off the corridor ends
+	-- === Central crossing (19x7 footprint at the anchor) ===
+	-- Build the hub: a 7x7 room with 4 corridor stubs extending each cardinal
+	-- direction for 4 blocks. This is the root everything connects to.
+	local hub_r = 3
+	-- floor + ceiling
+	fill(cx-hub_r, cy, cz-hub_r, cx+hub_r, cy, cz+hub_r, NB)
+	fill(cx-hub_r, cy+6, cz-hub_r, cx+hub_r, cy+6, cz+hub_r, NB)
+	-- clear interior
+	fill(cx-hub_r, cy+1, cz-hub_r, cx+hub_r, cy+5, cz+hub_r, AIR)
+	-- walls
 	for y = cy+1, cy+5 do
-		-- X-corridor ends
-		set(cx-11, y, cz-3, c_nether_brick)
-		set(cx-11, y, cz+3, c_nether_brick)
-		set(cx-11, y, cz-2, c_nether_brick)
-		set(cx-11, y, cz+2, c_nether_brick)
-		set(cx+11, y, cz-3, c_nether_brick)
-		set(cx+11, y, cz+3, c_nether_brick)
-		set(cx+11, y, cz-2, c_nether_brick)
-		set(cx+11, y, cz+2, c_nether_brick)
-		-- Z-corridor ends
-		set(cx-3, y, cz-11, c_nether_brick)
-		set(cx+3, y, cz-11, c_nether_brick)
-		set(cx-2, y, cz-11, c_nether_brick)
-		set(cx+2, y, cz-11, c_nether_brick)
-		set(cx-3, y, cz+11, c_nether_brick)
-		set(cx+3, y, cz+11, c_nether_brick)
-		set(cx-2, y, cz+11, c_nether_brick)
-		set(cx+2, y, cz+11, c_nether_brick)
-	end
-
-	-- Doorways (2-high openings at the corridor entrances)
-	for dy = 1, 2 do
-		-- X-corridor doorways at the end caps
-		set(cx-11, cy+dy, cz-1, core.CONTENT_AIR)
-		set(cx-11, cy+dy, cz, core.CONTENT_AIR)
-		set(cx-11, cy+dy, cz+1, core.CONTENT_AIR)
-		set(cx+11, cy+dy, cz-1, core.CONTENT_AIR)
-		set(cx+11, cy+dy, cz, core.CONTENT_AIR)
-		set(cx+11, cy+dy, cz+1, core.CONTENT_AIR)
-		-- Z-corridor doorways
-		set(cx-1, cy+dy, cz-11, core.CONTENT_AIR)
-		set(cx, cy+dy, cz-11, core.CONTENT_AIR)
-		set(cx+1, cy+dy, cz-11, core.CONTENT_AIR)
-		set(cx-1, cy+dy, cz+11, core.CONTENT_AIR)
-		set(cx, cy+dy, cz+11, core.CONTENT_AIR)
-		set(cx+1, cy+dy, cz+11, core.CONTENT_AIR)
-	end
-
-	-- Central room: expand the intersection upward
-	fill(cx-3, cy+1, cz-3, cx+3, cy+8, cz+3, core.CONTENT_AIR)
-	-- Central room floor + ceiling
-	fill(cx-3, cy, cz-3, cx+3, cy, cz+3, c_nether_brick)
-	fill(cx-3, cy+9, cz-3, cx+3, cy+9, cz+3, c_nether_brick)
-	-- Central room walls
-	for y = cy+1, cy+8 do
-		for z = cz-3, cz+3 do
-			set(cx-4, y, z, c_nether_brick)
-			set(cx+4, y, z, c_nether_brick)
-		end
-		for x = cx-3, cx+3 do
-			set(x, y, cz-4, c_nether_brick)
-			set(x, y, cz+4, c_nether_brick)
+		for i = -hub_r, hub_r do
+			set(cx-hub_r, y, cz+i, NB)
+			set(cx+hub_r, y, cz+i, NB)
+			set(cx+i, y, cz-hub_r, NB)
+			set(cx+i, y, cz+hub_r, NB)
 		end
 	end
+	-- doorways in each wall (3-wide, 2-tall)
+	for _, dir in ipairs({"x","z"}) do
+		for _, sgn in ipairs({-1, 1}) do
+			for dy = 1, 2 do
+				if dir == "x" then
+					for dz = -1, 1 do
+						set(cx + sgn*hub_r, cy+dy, cz+dz, AIR)
+					end
+				else
+					for dx = -1, 1 do
+						set(cx+dx, cy+dy, cz + sgn*hub_r, AIR)
+					end
+				end
+			end
+		end
+	end
+	-- lava well in center of hub
+	lava_well(cx, cz, cy)
+	-- glowstone in hub ceiling
+	set(cx, cy+6, cz, c_glowstone)
+	set(cx-2, cy+6, cz-2, c_glowstone)
+	set(cx+2, cy+6, cz+2, c_glowstone)
 
-	-- Blaze spawner in the center
-	set(cx, cy+1, cz, c_spawner)
+	-- === Procedural arms growth ===
+	-- From each cardinal door, grow a corridor that may hit one of:
+	-- blaze platform, wart garden, dead-end, or another crossing stub.
+	-- Each arm's length and endpoint type is decided by the PRNG.
+	local arm_len = 12 + pr:next(0, 8)  -- 12-20 blocks
+	for _, arm in ipairs({
+		{dir="x", dx=1,  dz=0},
+		{dir="x", dx=-1, dz=0},
+		{dir="z", dx=0,  dz=1},
+		{dir="z", dx=0,  dz=-1},
+	}) do
+		local start_off = hub_r + 1  -- first block past the doorway
+		local sx = cx + arm.dx * start_off
+		local sz = cz + arm.dz * start_off
+		-- corridor from doorway outward
+		if arm.dir == "x" then
+			corridor(sx - (arm.dx < 0 and arm_len or 0), sz, "x", arm_len, cy)
+		else
+			corridor(sx, sz - (arm.dz < 0 and arm_len or 0), "z", arm_len, cy)
+		end
+		-- endpoint type (deterministic per arm via PRNG)
+		local end_x = cx + arm.dx * (start_off + arm_len)
+		local end_z = cz + arm.dz * (start_off + arm_len)
+		local etype = pr:next(1, 4)
+		if etype == 1 then
+			blaze_platform(end_x, end_z, cy)
+		elseif etype == 2 then
+			wart_garden(end_x, end_z, cy)
+		elseif etype == 3 then
+			-- dead-end: cap with a wall + small loot alcove
+			fill(end_x-2, cy+1, end_z-2, end_x+2, cy+1, end_z+2, AIR)
+			set(end_x, cy+1, end_z, c_chest)
+			set(end_x + arm.dx*2, cy+3, end_z + arm.dz*2, c_glowstone)
+		else
+			-- blaze platform variant (most common in MC)
+			blaze_platform(end_x, end_z, cy)
+		end
+	end
 
-	-- Glowstone lighting in the central room
-	set(cx-2, cy+8, cz-2, c_glowstone)
-	set(cx+2, cy+8, cz-2, c_glowstone)
-	set(cx-2, cy+8, cz+2, c_glowstone)
-	set(cx+2, cy+8, cz+2, c_glowstone)
-
-	-- Lava pools at the corridor ends (Minecraft-style hazard)
-	set(cx-10, cy+1, cz, c_nether_lava)
-	set(cx+10, cy+1, cz, c_nether_lava)
-	set(cx-10, cy+1, cz-1, c_nether_lava)
-	set(cx+10, cy+1, cz+1, c_nether_lava)
+	-- === Upper level: staircase + second-floor bridge ===
+	-- A staircase from the hub up to an elevated open-air bridge.
+	local stair_x = cx + 4
+	for dy = 1, 6 do
+		fill(stair_x, cy+dy, cz-1, stair_x, cy+dy, cz+1, NB)
+		set(stair_x, cy+dy, cz, AIR)
+	end
+	-- Open-air bridge extending +X from the staircase top (no ceiling)
+	local bridge_len = 14
+	local bridge_y = cy + 6
+	fill(stair_x+1, bridge_y, cz-1, stair_x+bridge_len, bridge_y, cz+1, NB)
+	fill(stair_x+1, bridge_y+1, cz-1, stair_x+bridge_len, bridge_y+1, cz+1, AIR)
+	-- fence rails on the bridge
+	for x = stair_x+1, stair_x+bridge_len do
+		set(x, bridge_y+1, cz-2, NBF)
+		set(x, bridge_y+1, cz+2, NBF)
+		set(x, bridge_y, cz-2, NB)
+		set(x, bridge_y, cz+2, NB)
+	end
+	-- second blaze platform at the bridge end
+	blaze_platform(stair_x+bridge_len, cz, bridge_y)
 end
 
 -- Desert temple: a pyramid of sandstone with a hidden chamber underneath
@@ -404,33 +538,47 @@ local function place_igloo(vm, area, data, cx, cy, cz)
 end
 
 -- Shipwreck: a broken wooden hull on the beach or underwater.
-local function place_shipwreck(vm, area, data, cx, cy, cz)
-	local function set(x, y, z, cid)
-		if area:containsp({x=x, y=y, z=z}) then
-			data[area:index(x, y, z)] = cid
-		end
-	end
-	-- Hull: 8x3x4 boat shape, partially broken
-	for dz = -2, 1 do
-	for dx = -4, 3 do
-		-- Bottom of hull
-		set(cx+dx, cy, cz+dz, c_oak_wood)
-		-- Only place side walls (hull shape)
-		if dz == -2 or dz == 1 or dx == -4 or dx == 3 then
-			for dy = 1, 2 do
-				-- Skip some blocks for a broken look
-				if (dx + dz + dy) % 4 ~= 0 then
-					set(cx+dx, cy+dy, cz+dz, c_oak_wood)
+-- ============================================================================
+-- SHIPWRECK — beached/sunken boat hull with broken deck
+-- Minecraft shipwrecks are boat-shaped hulls (pointed bow + stern) lying on
+-- their keel, with a deck and broken planks. We build a proper hull curve.
+-- ============================================================================
+local function place_shipwreck(vm, area, data, cx, cy, cz, seed)
+	local set = make_set(area, data)
+	local pr = PseudoRandom((seed or 0) % 1000000)
+	local AIR = core.CONTENT_AIR
+	local hull = (pr:next(1, 2) == 1) and c_oak_wood or c_dark_oak_wood
+	local length = 16 + pr:next(0, 4)  -- 16-20 blocks long
+	local beam = 4  -- max width (half-beam)
+	-- Build the hull: pointed bow at +X, wide stern at -X
+	for i = 0, length do
+		-- hull width varies along length (narrow at bow, wide in middle)
+		local frac = i / length
+		local half_w = math.max(1, math.floor(beam * math.sin(frac * math.pi) + 0.5))
+		-- hull bottom (curved up at the ends)
+		local bottom_y = cy + math.floor(2 * math.abs(frac - 0.5))
+		for dz = -half_w, half_w do
+			-- hull planks (only the outer ring)
+			if math.abs(dz) == half_w then
+				for dy = 0, 3 do
+					-- broken look: skip ~15% of planks
+					if pr:next(1, 100) > 15 then
+						set(cx + i, bottom_y + dy, cz + dz, hull)
+					end
 				end
 			end
+			-- deck (top of hull)
+			if math.abs(dz) < half_w and pr:next(1, 100) > 25 then
+				set(cx + i, bottom_y + 3, cz + dz, hull)
+			end
+		end
+		-- mast (if midships and rolled a hit)
+		if i == math.floor(length / 2) then
+			for dy = 4, 9 do set(cx + i, bottom_y + dy, cz, hull) end
 		end
 	end
-	end
-	-- Mast stump
-	set(cx, cy+3, cz, c_oak_wood)
-	set(cx, cy+4, cz, c_oak_wood)
-	-- Chest with loot
-	set(cx+1, cy+1, cz-1, c_chest)
+	-- loot chest in the hull
+	set(cx + math.floor(length/2), cy + 1, cz, c_chest)
 end
 
 -- Stronghold: stone brick complex with an end portal room.
@@ -530,265 +678,465 @@ local function place_mineshaft(vm, area, data, cx, cy, cz)
 end
 
 -- Ocean monument: prismarine structure with sea lanterns.
+-- ============================================================================
+-- OCEAN MONUMENT — multi-room prismarine temple with two wings + penthouse
+-- Minecraft monuments are 58x58x23 with a central body, two wings (elder
+-- guardian rooms), a treasure room (gold), and a penthouse on top. We build
+-- a simplified 21x21 footprint: central body + 2 wings + treasure room.
+-- ============================================================================
 local function place_ocean_monument(vm, area, data, cx, cy, cz)
-	local function set(x, y, z, cid)
-		if area:containsp({x=x, y=y, z=z}) then
-			data[area:index(x, y, z)] = cid
-		end
-	end
-	-- Main structure: 16x8x16 prismarine block
-	for dz = -8, 7 do
-	for dx = -8, 7 do
-		-- Only walls (hollow shell)
-		local on_edge = math.abs(dx) == 8 or math.abs(dz) == 8
-			or dx == -8 or dx == 7 or dz == -8 or dz == 7
-		if on_edge then
-			for dy = 0, 7 do
-				set(cx+dx, cy+dy, cz+dz, c_prismarine)
+	local set = make_set(area, data)
+	local fill = make_fill(area, data)
+	local AIR = core.CONTENT_AIR
+	local P = c_prismarine
+	local PD = c_prismarine_dark
+	local SL = c_sea_lantern
+	local hw = 10  -- half-width (21x21 footprint)
+	local height = 10
+
+	-- Helper: hollow box (walls only). Floor/ceiling added separately.
+	local function hollow_box(x1, y1, z1, x2, y2, z2, cid)
+		for y = y1, y2 do
+		for z = z1, z2 do
+		for x = x1, x2 do
+			if x==x1 or x==x2 or y==y1 or y==y2 or z==z1 or z==z2 then
+				set(x, y, z, cid)
 			end
 		end
-	end
-	end
-	-- Floor
-	for dz = -8, 7 do
-	for dx = -8, 7 do
-		set(cx+dx, cy, cz+dz, c_prismarine)
-	end
-	end
-	-- Sea lanterns at corners
-	for _, off in ipairs({{-7,0,-7},{6,0,6},{-7,0,6},{6,0,-7}}) do
-		set(cx+off[1], cy+1, cz+off[2], c_sea_lantern)
-		set(cx+off[1], cy+6, cz+off[2], c_sea_lantern)
-	end
-	-- Dark prismarine pillars
-	for _, off in ipairs({{-7,0,-7},{6,0,6},{-7,0,6},{6,0,-7}}) do
-		for dy = 1, 6 do
-			if dy ~= 1 and dy ~= 6 then
-				set(cx+off[1], cy+dy, cz+off[2], c_prismarine_dark)
-			end
+		end
 		end
 	end
-	-- Guardian spawner in center
+
+	-- === Central body ===
+	-- floor
+	fill(cx-hw, cy, cz-hw, cx+hw, cy, cz+hw, P)
+	-- hollow shell
+	hollow_box(cx-hw, cy, cz-hw, cx+hw, cy+height, cz+hw, P)
+	-- clear interior water/air
+	fill(cx-hw+1, cy+1, cz-hw+1, cx+hw-1, cy+height-1, cz+hw-1, AIR)
+
+	-- === Internal room dividers (4 rooms inside) ===
+	-- Cross-shaped internal walls at center
+	for y = cy+1, cy+height-1 do
+		for i = -hw+3, hw-3 do
+			set(cx+i, y, cz, PD)
+			set(cx, y, cz+i, PD)
+		end
+	end
+	-- doorways in the cross walls
+	for dy = 1, 3 do
+		-- openings along X wall
+		for dx in ipairs({-4, 4}) do set(cx+ (dx==1 and -4 or 4), cy+dy, cz, AIR) end
+		for dz in ipairs({-4, 4}) do set(cx, cy+dy, cz+ (dz==1 and -4 or 4), AIR) end
+	end
+
+	-- === Two wings (elder guardian rooms) ===
+	-- Left wing: small prismarine room extending -X
+	local wing_h = 6
+	fill(cx-hw-6, cy, cz-4, cx-hw-1, cy, cz+4, P)
+	hollow_box(cx-hw-6, cy, cz-4, cx-hw-1, cy+wing_h, cz+4, P)
+	fill(cx-hw-5, cy+1, cz-3, cx-hw-2, cy+wing_h-1, cz+3, AIR)
+	-- elder guardian spawner in left wing
+	set(cx-hw-3, cy+1, cz, c_spawner)
+	-- Right wing: extending +X
+	fill(cx+hw+1, cy, cz-4, cx+hw+6, cy, cz+4, P)
+	hollow_box(cx+hw+1, cy, cz-4, cx+hw+6, cy+wing_h, cz+4, P)
+	fill(cx+hw+2, cy+1, cz-3, cx+hw+5, cy+wing_h-1, cz+3, AIR)
+	set(cx+hw+3, cy+1, cz, c_spawner)
+
+	-- === Treasure room (gold blocks hidden in dark prismarine) ===
+	-- A small chamber at the back with gold blocks
+	local tx = cx
+	local tz = cz + hw - 3
+	fill(tx-2, cy+1, tz-2, tx+2, cy+1, tz+2, PD)
+	set(tx-1, cy+1, tz-1, c_goldblock)
+	set(tx+1, cy+1, tz-1, c_goldblock)
+	set(tx-1, cy+1, tz+1, c_goldblock)
+	set(tx+1, cy+1, tz+1, c_goldblock)
+
+	-- === Penthouse (top center, main elder guardian) ===
+	fill(cx-3, cy+height, cz-3, cx+3, cy+height+3, cz+3, P)
+	fill(cx-2, cy+height+1, cz-2, cx+2, cy+height+2, cz+2, AIR)
+	set(cx, cy+height+1, cz, c_spawner)  -- main elder guardian
+
+	-- === Decor: sea lanterns at corners + dark prismarine pillars ===
+	for _, off in ipairs({{-hw+2,-hw+2},{hw-2,-hw+2},{-hw+2,hw-2},{hw-2,hw-2}}) do
+		set(cx+off[1], cy+1, cz+off[2], SL)
+		set(cx+off[1], cy+height-1, cz+off[2], SL)
+		for dy = 2, height-2 do
+			set(cx+off[1], cy+dy, cz+off[2], PD)
+		end
+	end
+
+	-- Main guardian spawner in the center floor
 	set(cx, cy+1, cz, c_spawner)
 end
 
--- Village: a cluster of simple houses with grass-path roads and a
--- central well. Villagers are spawned by an ABM (server env).
-local function place_village(vm, area, data, cx, cy, cz)
-	local function set(x, y, z, cid)
-		if area:containsp({x=x, y=y, z=z}) then
-			data[area:index(x, y, z)] = cid
-		end
-	end
-	local function fill(x1,y1,z1,x2,y2,z2,cid)
-		for z=z1,z2 do for y=y1,y2 do for x=x1,x2 do set(x,y,z,cid) end end end
-	end
+-- ============================================================================
+-- VILLAGE — houses + meeting point + farms + paths, scattered around center
+-- Minecraft villages cluster 4-8 buildings around a meeting point (bell).
+-- Each house has a different style (small hut, large house, butchery, etc).
+-- Paths radiate from the center. A crop farm patches wheat/carrots.
+-- ============================================================================
+local function place_village(vm, area, data, cx, cy, cz, seed)
+	local set = make_set(area, data)
+	local fill = make_fill(area, data)
+	local pr = PseudoRandom((seed or 0) % 1000000)
+	local AIR = core.CONTENT_AIR
 
-	-- A village is a cluster of 4-6 houses around a central path.
-	-- Each house: 5x4x5, walls = cobble/wood, roof = wood, glass windows.
-	local house_positions = {
-		{-12, -8}, {-12, 8}, {12, -8}, {12, 8}, {0, -14}, {-14, 0}
-	}
-
-	for _, hp in ipairs(house_positions) do
-		local hx, hz = cx + hp[1], cz + hp[2]
-		-- Clear area and place floor
+	-- Build a small house (5x4x5 footprint) with style variant.
+	-- variant: 1=cobble+wheat, 2=wood+glass, 3=brick+bookshelf
+	local function house(hx, hz, variant)
+		local wall = c_cobble
+		local roof = c_oak_wood
+		local decor = c_chest
+		if variant == 2 then wall = c_oak_planks; roof = c_oak_wood; decor = c_bookshelf
+		elseif variant == 3 then wall = c_stonebrick; roof = c_oak_wood; decor = c_glass end
+		-- floor
 		fill(hx-2, cy, hz-2, hx+2, cy, hz+2, c_oak_planks)
-		fill(hx-2, cy+1, hz-2, hx+2, cy+3, hz+2, core.CONTENT_AIR)
-
-		-- Walls: cobble
+		-- clear interior
+		fill(hx-2, cy+1, hz-2, hx+2, cy+3, hz+2, AIR)
+		-- walls
 		for dy = 1, 3 do
 			for dz = -2, 2 do
-				set(hx-2, cy+dy, hz+dz, c_cobble)
-				set(hx+2, cy+dy, hz+dz, c_cobble)
+				set(hx-2, cy+dy, hz+dz, wall)
+				set(hx+2, cy+dy, hz+dz, wall)
 			end
 			for dx = -2, 2 do
-				set(hx+dx, cy+dy, hz-2, c_cobble)
-				set(hx+dx, cy+dy, hz+2, c_cobble)
+				set(hx+dx, cy+dy, hz-2, wall)
+				set(hx+dx, cy+dy, hz+2, wall)
 			end
 		end
-
-		-- Windows: glass at eye level
+		-- windows
 		set(hx-2, cy+2, hz, c_glass)
 		set(hx+2, cy+2, hz, c_glass)
 		set(hx, cy+2, hz-2, c_glass)
-		set(hx, cy+2, hz+2, c_glass)
-
-		-- Doorway
-		set(hx, cy+1, hz+2, core.CONTENT_AIR)
-		set(hx, cy+2, hz+2, core.CONTENT_AIR)
-
-		-- Roof: wood planks
-		fill(hx-3, cy+4, hz-3, hx+3, cy+4, hz+3, c_oak_wood)
-		-- Roof overhang corners removed for a simpler look
-		set(hx-3, cy+4, hz-3, core.CONTENT_AIR)
-		set(hx+3, cy+4, hz-3, core.CONTENT_AIR)
-		set(hx-3, cy+4, hz+3, core.CONTENT_AIR)
-		set(hx+3, cy+4, hz+3, core.CONTENT_AIR)
-
-		-- Torch inside
+		-- doorway (facing center)
+		set(hx, cy+1, hz+2, AIR)
+		set(hx, cy+2, hz+2, AIR)
+		-- roof with overhang
+		fill(hx-3, cy+4, hz-3, hx+3, cy+4, hz+3, roof)
+		set(hx-3, cy+4, hz-3, AIR)
+		set(hx+3, cy+4, hz-3, AIR)
+		set(hx-3, cy+4, hz+3, AIR)
+		set(hx+3, cy+4, hz+3, AIR)
+		-- interior decor
+		set(hx-1, cy+1, hz-1, decor)
 		set(hx, cy+3, hz, c_torch)
-
-		-- Chest with basic loot
-		set(hx-1, cy+1, hz-1, c_chest)
 	end
 
-	-- Central well (same as desert well but with cobble)
+	-- A small crop farm: farmland rows with wheat/carrots, water channel.
+	local function farm(fx, fz, crop)
+		local w = 5
+		-- border + farmland
+		fill(fx-w, cy, fz-w, fx+w, cy, fz+w, c_grass_path)
+		for row = -w+1, w-1, 2 do
+			for col = -w+1, w-1 do
+				set(fx+col, cy, fz+row, c_farmland)
+				set(fx+col, cy+1, fz+row, crop)
+			end
+			-- water channel between rows
+			for col = -w+1, w-1 do
+				set(fx+col, cy, fz+row+1, c_water)
+			end
+		end
+		-- fence around the farm
+		for i = -w, w do
+			set(fx+i, cy+1, fz-w, c_oak_fence)
+			set(fx+i, cy+1, fz+w, c_oak_fence)
+			set(fx-w, cy+1, fz+i, c_oak_fence)
+			set(fx+w, cy+1, fz+i, c_oak_fence)
+		end
+		-- hay bale decoration at one corner
+		set(fx+w-1, cy+1, fz+w-1, c_hay)
+	end
+
+	-- Lamp post helper
+	local function lamp_post(lx, lz)
+		for dy = 1, 3 do set(lx, cy+dy, lz, c_oak_fence) end
+		set(lx, cy+4, lz, c_lantern)
+	end
+
+	-- === Layout ===
+	-- Houses scattered around the center (6 positions, varied styles)
+	local houses = {
+		{dx=-14, dz=-8, v=1}, {dx=-14, dz=8, v=2},
+		{dx=14,  dz=-8, v=2}, {dx=14,  dz=8, v=3},
+		{dx=0,   dz=-16, v=1}, {dx=-8, dz=14, v=3},
+	}
+	for _, h in ipairs(houses) do
+		house(cx + h.dx, cz + h.dz, h.v)
+	end
+
+	-- Meeting point: bell on a cobble pillar in the center
 	fill(cx-1, cy, cz-1, cx+1, cy, cz+1, c_cobble)
-	set(cx, cy+1, cz, c_water)
+	set(cx, cy+1, cz, c_cobble)
+	set(cx, cy+2, cz, c_cobble)
+	set(cx, cy+3, cz, c_bell ~= core.CONTENT_IGNORE and c_bell or c_lantern)
+
+	-- Central well (to the side of the bell)
+	local wx, wz = cx + 5, cz
+	fill(wx-1, cy, wz-1, wx+1, cy, wz+1, c_cobble)
+	set(wx, cy+1, wz, c_water)
 	for dy = 1, 4 do
 		for _, off in ipairs({{-1,-1},{-1,1},{1,-1},{1,1}}) do
-			set(cx+off[1], cy+dy, cz+off[2], c_cobble)
+			set(wx+off[1], cy+dy, wz+off[2], c_cobble)
 		end
 	end
 	for dz = -1, 1 do
 	for dx = -1, 1 do
-		if not (dx==0 and dz==0) then
-			set(cx+dx, cy+4, cz+dz, c_cobble)
-		end
+		if not (dx==0 and dz==0) then set(wx+dx, cy+4, wz+dz, c_cobble) end
 	end
 	end
 
-	-- Grass path roads connecting houses
-	for _, hp in ipairs(house_positions) do
-		local hx, hz = cx + hp[1], cz + hp[2]
-		-- Path from house to center
-		local dx = (hx > cx) and -1 or (hx < cx) and 1 or 0
-		local dz = (hz > cz) and -1 or (hz < cz) and 1 or 0
-		local px, pz = hx + dx * 3, hz + dz * 3
-		-- Walk toward center
-		while math.abs(px - cx) > 2 or math.abs(pz - cz) > 2 do
+	-- Two crop farms (wheat + carrots)
+	farm(cx - 10, cz - 14, c_wheat ~= core.CONTENT_IGNORE and c_wheat or c_grass)
+	farm(cx + 12, cz + 12, c_carrot ~= core.CONTENT_IGNORE and c_carrot or c_grass)
+
+	-- Paths: L-shaped from each house to the center
+	for _, h in ipairs(houses) do
+		local px, pz = cx + h.dx, cz + h.dz
+		-- step toward center: first match the dominant axis
+		while px ~= cx or pz ~= cz do
 			set(px, cy, pz, c_grass_path)
-			if px < cx then px = px + 1 elseif px > cx then px = px - 1 end
-			if pz < cz then pz = pz + 1 elseif pz > cz then pz = pz - 1 end
+			if math.abs(px - cx) > math.abs(pz - cz) then
+				px = px + (cx > px and 1 or -1)
+			elseif pz ~= cz then
+				pz = pz + (cz > pz and 1 or -1)
+			else
+				px = px + (cx > px and 1 or -1)
+			end
 		end
 	end
 
-	-- Lamp posts (fence + torch) at road corners
-	for _, lp in ipairs({{-6,0},{6,0},{0,-6},{0,6}}) do
-		set(cx+lp[1], cy+1, cz+lp[2], c_fence)
-		set(cx+lp[1], cy+2, cz+lp[2], c_fence)
-		set(cx+lp[1], cy+3, cz+lp[2], c_fence)
-		set(cx+lp[1], cy+4, cz+lp[2], c_torch)
+	-- Lamp posts at path corners
+	for _, lp in ipairs({{-7,-3},{7,3},{-3,7},{3,-7}}) do
+		lamp_post(cx + lp[1], cz + lp[2])
 	end
 end
 
--- Ancient city: deep underground structure with sculk floor, loot
--- chests, and a reinforced deepslate center.
-local function place_ancient_city(vm, area, data, cx, cy, cz)
-	local function set(x, y, z, cid)
-		if area:containsp({x=x, y=y, z=z}) then
-			data[area:index(x, y, z)] = cid
+-- ============================================================================
+-- ANCIENT CITY — sprawling underground ruin with central portal + structures
+-- Minecraft ancient cities are large open caverns with a central ruined
+-- portal (reinforced deepslate frame), surrounded by ruined structures
+-- (small huts, towers), sculk-covered floor, and candles/loot.
+-- ============================================================================
+local function place_ancient_city(vm, area, data, cx, cy, cz, seed)
+	local set = make_set(area, data)
+	local fill = make_fill(area, data)
+	local pr = PseudoRandom((seed or 0) % 1000000)
+	local AIR = core.CONTENT_AIR
+	local DS = c_deepslate
+	local DSR = c_deepslate_reinf
+	local SK = c_sculk
+	local hw = 14  -- half-width (29x29 plaza)
+
+	-- === Excavate the great hall (carve out of deepslate) ===
+	fill(cx-hw, cy, cz-hw, cx+hw, cy+10, cz+hw, AIR)
+	-- floor: sculk with basalt patches
+	for z = cz-hw, cz+hw do
+	for x = cx-hw, cx+hw do
+		set(x, cy, z, pr:next(1, 5) == 1 and c_basalt or SK)
+	end
+	end
+	-- outer walls + ceiling: deepslate
+	for y = cy+1, cy+10 do
+		for i = -hw, hw do
+			set(cx-hw-1, y, cz+i, DS)
+			set(cx+hw+1, y, cz+i, DS)
+			set(cx+i, y, cz-hw-1, DS)
+			set(cx+i, y, cz+hw+1, DS)
 		end
 	end
-	local function fill(x1,y1,z1,x2,y2,z2,cid)
-		for z=z1,z2 do for y=y1,y2 do for x=x1,x2 do set(x,y,z,cid) end end end
+	fill(cx-hw-1, cy+11, cz-hw-1, cx+hw+1, cy+11, cz+hw+1, DS)
+
+	-- === Central portal structure: large reinforced-deepslate arch ===
+	-- A 7-wide, 6-tall frame with a dark center (the "ward" centerpiece)
+	local px, py, pz = cx, cy+1, cz
+	-- frame base + pillars + lintel (reinforced deepslate)
+	fill(px-3, py, pz-1, px+3, py, pz+1, DSR)
+	for dy = 1, 6 do
+		set(px-3, py+dy, pz, DSR)
+		set(px+3, py+dy, pz, DSR)
+	end
+	fill(px-3, py+7, pz-1, px+3, py+7, pz+1, DSR)
+	-- dark center (crying obsidian — the portal's energy)
+	set(px, py+2, pz, c_crying_obsidian)
+	set(px, py+3, pz, c_crying_obsidian)
+	-- soul sand around the base (spooky)
+	for dz = -2, 2 do
+	for dx = -4, 4 do
+		set(px+dx, cy, pz+dz, c_soulsand)
+	end
 	end
 
-	-- Main hall: 16x8x16, carved out of deepslate
-	fill(cx-8, cy, cz-8, cx+8, cy+8, cz+8, core.CONTENT_AIR)
-
-	-- Floor: sculk
-	fill(cx-8, cy, cz-8, cx+8, cy, cz+8, c_sculk)
-
-	-- Walls: deepslate
-	for y = cy+1, cy+8 do
-		for z = cz-8, cz+8 do
-			set(cx-9, y, z, c_deepslate)
-			set(cx+9, y, z, c_deepslate)
+	-- === Ruined structures around the plaza (4 small ruins at corners) ===
+	for _, off in ipairs({{-hw+3,-hw+3},{hw-3,-hw+3},{-hw+3,hw-3},{hw-3,hw-3}}) do
+		local rx, rz = cx + off[1], cz + off[2]
+		-- small 3x3 ruined hut: partial walls + roof remnant
+		fill(rx-1, cy+1, rz-1, rx+1, cy+1, rz+1, DS)
+		fill(rx-1, cy+2, rz-1, rx+1, cy+4, rz+1, AIR)
+		-- 2 surviving wall pillars (the others crumbled)
+		for dy = 2, 4 do
+			set(rx-1, cy+dy, rz-1, DS)
+			set(rx+1, cy+dy, rz+1, DS)
 		end
-		for x = cx-8, cx+8 do
-			set(x, y, cz-9, c_deepslate)
-			set(x, y, cz+9, c_deepslate)
-		end
+		-- partial roof
+		set(rx-1, cy+5, rz, DS)
+		set(rx, cy+5, rz, DS)
+		-- loot chest inside
+		set(rx, cy+1, rz, c_chest)
+		-- sculk sensor at the entrance
+		set(rx, cy+1, rz+2, c_sculk_catalyst)
 	end
-	-- Ceiling
-	fill(cx-9, cy+9, cz-9, cx+9, cy+9, cz+9, c_deepslate)
 
-	-- Central pillar: reinforced deepslate (indestructible)
-	fill(cx-1, cy+1, cz-1, cx+1, cy+4, cz+1, c_deepslate_reinf)
-
-	-- Loot chests
-	set(cx-5, cy+1, cz-5, c_chest)
-	set(cx+5, cy+1, cz-5, c_chest)
-	set(cx-5, cy+1, cz+5, c_chest)
-	set(cx+5, cy+1, cz+5, c_chest)
-
-	-- Sculk catalysts (atmospheric)
-	set(cx-4, cy+1, cz, c_sculk_catalyst)
-	set(cx+4, cy+1, cz, c_sculk_catalyst)
-
-	-- Soul sand patches (spooky lighting)
-	set(cx, cy+1, cz-6, c_sand) -- placeholder for soul sand if available
+	-- === Pillars lining the plaza (streetlights of the city) ===
+	for i = -hw+2, hw-2, 5 do
+		-- along the X walls
+		set(cx+i, cy+1, cz-hw+1, DS)
+		set(cx+i, cy+2, cz-hw+1, DS)
+		set(cx+i, cy+3, cz-hw+1, c_lantern)
+		set(cx+i, cy+1, cz+hw-1, DS)
+		set(cx+i, cy+2, cz+hw-1, DS)
+		set(cx+i, cy+3, cz+hw-1, c_lantern)
+	end
 end
 
--- End city: a tower structure made of purpur and end stone, with
--- end rod lighting and a loot chest at the top.
-local function place_end_city(vm, area, data, cx, cy, cz)
-	local function set(x, y, z, cid)
-		if area:containsp({x=x, y=y, z=z}) then
-			data[area:index(x, y, z)] = cid
+-- ============================================================================
+-- END CITY — connected tower complex with bridges and optional ship
+-- Minecraft end cities grow from a base tower. Each face may extend a bridge
+-- to a smaller tower. One city has at most ONE ship, reachable via a bridge.
+-- We build: base tower (3 floors) → bridge → mid tower → bridge → top tower
+-- → optional ship off the top tower.
+-- ============================================================================
+local function place_end_city(vm, area, data, cx, cy, cz, seed)
+	local set = make_set(area, data)
+	local fill = make_fill(area, data)
+	local pr = PseudoRandom((seed or 0) % 1000000)
+	local AIR = core.CONTENT_AIR
+
+	-- Build a purpur tower of given half-width and height at (ox, base_y, oz).
+	-- Returns the Y of the roof (top of the tower). Adds end rods on corners.
+	local function tower(ox, oy, oz, hw, height)
+		-- floor
+		fill(ox-hw, oy, oz-hw, ox+hw, oy, oz+hw, c_purpur)
+		-- walls + interior clear
+		for y = oy+1, oy+height-1 do
+			for i = -hw, hw do
+				set(ox-hw, y, oz+i, c_purpur)
+				set(ox+hw, y, oz+i, c_purpur)
+				set(ox+i, y, oz-hw, c_purpur)
+				set(ox+i, y, oz+hw, c_purpur)
+			end
+		end
+		fill(ox-hw+1, oy+1, oz-hw+1, ox+hw-1, oy+height-1, oz+hw-1, AIR)
+		-- roof
+		fill(ox-hw, oy+height, oz-hw, ox+hw, oy+height, oz+hw, c_purpur)
+		-- purpur pillar corners
+		for _, off in ipairs({{-hw+1,-hw+1},{-hw+1,hw-1},{hw-1,-hw+1},{hw-1,hw-1}}) do
+			for dy = 1, height-1 do
+				set(ox+off[1], oy+dy, oz+off[2], c_purpur_pillar)
+			end
+		end
+		-- end rods on roof corners
+		for _, off in ipairs({{-hw,-hw},{-hw,hw},{hw,-hw},{hw,hw}}) do
+			set(ox+off[1], oy+height+1, oz+off[2], c_end_rod)
+		end
+		return oy + height
+	end
+
+	-- A horizontal bridge of given length at base_y, along dir "x"/"z".
+	-- Purpur slab floor, open sides, 2 blocks tall.
+	local function bridge(ox, oy, oz, dir, len)
+		for i = 0, len-1 do
+			local bx, bz = ox, oz
+			if dir == "x" then bx = ox + i
+			else bz = oz + i end
+			-- floor (3 wide)
+			for w = -1, 1 do
+				if dir == "x" then set(bx, oy, bz+w, c_purpur)
+				else set(bx+w, oy, bz, c_purpur) end
+			end
+			-- end rods every 4 blocks (vanilla detail)
+			if i % 4 == 3 then
+				if dir == "x" then set(bx, oy+2, bz, c_end_rod)
+				else set(bx, oy+2, bz, c_end_rod) end
+			end
 		end
 	end
-	local function fill(x1,y1,z1,x2,y2,z2,cid)
-		for z=z1,z2 do for y=y1,y2 do for x=x1,x2 do set(x,y,z,cid) end end end
-	end
 
-	-- Base platform: end stone + purpur
-	fill(cx-4, cy, cz-4, cx+4, cy, cz+4, c_end_stone)
-	fill(cx-4, cy-1, cz-4, cx+4, cy-1, cz+4, c_end_stone)
-
-	-- Main tower: 5x5 purpur, 8 blocks tall
-	fill(cx-2, cy+1, cz-2, cx+2, cy+8, cz+2, core.CONTENT_AIR)
-	-- Tower walls
-	for y = cy+1, cy+8 do
-		for z = -2, 2 do
-			set(cx-3, y, cz+z, c_purpur)
-			set(cx+3, y, cz+z, c_purpur)
+	-- The end ship: a small floating boat with a dragon head, an elytra frame
+	-- in the stern, and a brewing stand. Built at (ox, oy, oz) facing -dir.
+	local function end_ship(ox, oy, oz)
+		-- hull: 7x4x7 box
+		for dy = 0, 4 do
+			for dz = -3, 3 do
+			for dx = -3, 3 do
+				local edge = (math.abs(dx) == 3 or math.abs(dz) == 3 or dy == 4)
+				if edge then
+					set(ox+dx, oy+dy, oz+dz, c_purpur)
+				else
+					set(ox+dx, oy+dy, oz+dz, AIR)
+				end
+			end
+			end
 		end
-		for x = -2, 2 do
-			set(cx+x, y, cz-3, c_purpur)
-			set(cx+x, y, cz+3, c_purpur)
-		end
-	end
-	-- Floor + roof
-	fill(cx-3, cy, cz-3, cx+3, cy, cz+3, c_purpur)
-	fill(cx-3, cy+9, cz-3, cx+3, cy+9, cz+3, c_purpur)
-
-	-- Purpur pillars at corners
-	for _, off in ipairs({{-2,-2},{-2,2},{2,-2},{2,2}}) do
-		for dy = 1, 8 do
-			set(cx+off[1], cy+dy, cz+off[2], c_purpur_pillar)
-		end
+		-- floor
+		fill(ox-3, oy, oz-3, ox+3, oy, oz+3, c_purpur)
+		-- mast (purpur pillar) at the center, with end rod on top
+		for dy = 1, 8 do set(ox, oy+dy, oz, c_purpur_pillar) end
+		set(ox, oy+9, oz, c_end_rod)
+		-- elytra frame: two obsidian pillars + crying obsidian (loot surrogate)
+		set(ox-1, oy+1, oz-2, c_obsidian)
+		set(ox+1, oy+1, oz-2, c_obsidian)
+		set(ox, oy+1, oz-2, c_chest)  -- contains elytra in MC; chest here
+		-- lanterns
+		set(ox-3, oy+3, oz, c_end_rod)
+		set(ox+3, oy+3, oz, c_end_rod)
 	end
 
-	-- End rods (lighting) on the corners of the roof
-	for _, off in ipairs({{-3,-3},{-3,3},{3,-3},{3,3}}) do
-		set(cx+off[1], cy+10, cz+off[2], c_end_rod)
+	-- === Build the city ===
+	-- Base platform
+	fill(cx-5, cy-1, cz-5, cx+5, cy, cz+5, c_end_stone)
+
+	-- Base tower: 5x5 (hw=2), 9 tall → roof at cy+9
+	local base_top = tower(cx, cy, cz, 2, 9)
+	-- doorway
+	set(cx, cy+1, cz+2, AIR)
+	set(cx, cy+2, cz+2, AIR)
+	-- floor divider (2 floors inside)
+	fill(cx-2, cy+4, cz-2, cx+2, cy+4, cz+2, c_purpur)
+	-- staircase hole
+	set(cx, cy+4, cz, AIR)
+	set(cx, cy+5, cz, AIR)
+	-- chest on top floor
+	set(cx, base_top-1, cz, c_chest)
+
+	-- Mid tower to the +X via a bridge at floor 2 height (cy+5)
+	local mid_x = cx + 10
+	local bridge_y = cy + 5
+	bridge(cx+3, bridge_y, cz, "x", 7)  -- bridge from base wall to mid tower
+	local mid_top = tower(mid_x, bridge_y, cz, 2, 7)
+	-- mid tower doorway facing the bridge
+	set(mid_x, bridge_y+1, cz-2, AIR)
+	set(mid_x, bridge_y+2, cz-2, AIR)
+	-- chest in mid tower
+	set(mid_x, bridge_y+5, cz, c_chest)
+
+	-- Top tower to the +Z from mid tower via a bridge
+	local top_z = cz + 10
+	bridge(mid_x, mid_top+1, cz+3, "z", 7)
+	tower(mid_x, mid_top+1, top_z, 2, 7)
+	set(mid_x-2, mid_top+2, top_z, AIR)
+	set(mid_x-2, mid_top+3, top_z, AIR)
+
+	-- Ship: 12.5% chance, branching off the mid tower at bridge_y + 4
+	if pr:next(1, 8) == 1 then
+		local ship_x = mid_x + 12
+		end_ship(ship_x, bridge_y + 6, cz + 8)
+		-- short bridge to the ship
+		bridge(mid_x+3, bridge_y+6, cz, "x", 5)
 	end
-
-	-- Doorway
-	set(cx, cy+1, cz+3, core.CONTENT_AIR)
-	set(cx, cy+2, cz+3, core.CONTENT_AIR)
-
-	-- Loot chest on the top floor
-	set(cx, cy+8, cz, c_chest)
-
-	-- Second smaller tower (bridge connection)
-	local bx = cx + 6
-	fill(bx-1, cy+3, cz-1, bx+1, cy+6, cz+1, core.CONTENT_AIR)
-	for y = cy+3, cy+6 do
-		set(bx-2, y, cz-1, c_purpur)
-		set(bx-2, y, cz+1, c_purpur)
-		set(bx+2, y, cz-1, c_purpur)
-		set(bx+2, y, cz+1, c_purpur)
-		set(bx-2, y, cz, c_purpur)
-		set(bx+2, y, cz, c_purpur)
-	end
-	fill(bx-2, cy+2, cz-2, bx+2, cy+2, cz+2, c_purpur)
-	fill(bx-2, cy+7, cz-2, bx+2, cy+7, cz+2, c_purpur)
-	-- Bridge between towers
-	fill(cx+3, cy+4, cz, bx-3, cy+4, cz, c_purpur)
 end
 
 -- Jungle temple: mossy cobble structure with dispenser traps and chests.
@@ -831,53 +1179,196 @@ local function place_swamp_hut(vm, area, data, cx, cy, cz)
 	set(cx,cy+2,cz,c_spawner)
 end
 
--- Pillager outpost: tall dark oak watchtower.
-local function place_pillager_outpost(vm, area, data, cx, cy, cz)
-	local function set(x,y,z,cid) if area:containsp({x=x,y=y,z=z}) then data[area:index(x,y,z)]=cid end end
-	local function fill(x1,y1,z1,x2,y2,z2,cid) for z=z1,z2 do for y=y1,y2 do for x=x1,x2 do set(x,y,z,cid) end end end end
-	-- base platform
-	fill(cx-3,cy,cz-3,cx+3,cy,cz+3,c_dark_oak_wood)
-	-- tower: 4x4, 12 blocks tall
-	fill(cx-2,cy+1,cz-2,cx+2,cy+12,cz+2,core.CONTENT_AIR)
-	for y=1,12 do
-		for dz=-2,2 do set(cx-3,cy+y,cz+dz,c_dark_oak_wood); set(cx+3,cy+y,cz+dz,c_dark_oak_wood) end
-		for dx=-2,2 do set(cx+dx,cy+y,cz-3,c_dark_oak_wood); set(cx+dx,cy+y,cz+3,c_dark_oak_wood) end
+-- ============================================================================
+-- PILLAGER OUTPOST — tall dark oak watchtower + surrounding tent cluster
+-- Minecraft outposts are a central tall tower with a few small tents/logs
+-- scattered around, plus a target dummy. The tower is the landmark.
+-- ============================================================================
+local function place_pillager_outpost(vm, area, data, cx, cy, cz, seed)
+	local set = make_set(area, data)
+	local fill = make_fill(area, data)
+	local pr = PseudoRandom((seed or 0) % 1000000)
+	local AIR = core.CONTENT_AIR
+	local W = c_dark_oak_wood
+	local L = c_dark_oak_log
+
+	-- === Central watchtower (5x5 footprint, 14 tall) ===
+	fill(cx-3, cy, cz-3, cx+3, cy, cz+3, W)  -- base platform
+	-- clear tower interior
+	fill(cx-2, cy+1, cz-2, cx+2, cy+14, cz+2, AIR)
+	-- tower walls
+	for y = 1, 14 do
+		for dz = -3, 3 do
+			set(cx-3, cy+y, cz+dz, W)
+			set(cx+3, cy+y, cz+dz, W)
+		end
+		for dx = -3, 3 do
+			set(cx+dx, cy+y, cz-3, W)
+			set(cx+dx, cy+y, cz+3, W)
+		end
 	end
-	fill(cx-3,cy+1,cz-3,cx+3,cy+1,cz+3,c_dark_oak_wood) -- floor
-	fill(cx-4,cy+13,cz-4,cx+4,cy+13,cz+4,c_dark_oak_wood) -- roof
-	-- windows
-	for y=4,10,3 do set(cx,cy+y,cz+3,c_glass); set(cx,cy+y,cz-3,c_glass) end
-	-- pillager spawner at top
-	set(cx,cy+12,cz,c_spawner)
-	-- chest
-	set(cx-2,cy+2,cz-2,c_chest)
+	-- floor + roof
+	fill(cx-3, cy+1, cz-3, cx+3, cy+1, cz+3, W)
+	fill(cx-4, cy+15, cz-4, cx+4, cy+15, cz+4, W)
+	-- windows on all 4 sides
+	for _, side in ipairs({{"z",3},{"z",-3},{"x",3},{"x",-3}}) do
+		for y = 5, 12, 3 do
+			if side[1] == "z" then
+				set(cx-1, cy+y, cz+side[2], c_glass)
+				set(cx+1, cy+y, cz+side[2], c_glass)
+			else
+				set(cx+side[2], cy+y, cz-1, c_glass)
+				set(cx+side[2], cy+y, cz+1, c_glass)
+			end
+		end
+	end
+	-- pillager spawner at the top
+	set(cx, cy+13, cz, c_spawner)
+	-- chest at the base
+	set(cx-2, cy+2, cz-2, c_chest)
+
+	-- === Surrounding tents (3-5 small lean-tos) ===
+	local tent_count = pr:next(3, 5)
+	for _ = 1, tent_count do
+		local angle = pr:next(0, 628) / 100  -- 0 to ~2π
+		local dist = 9 + pr:next(0, 4)
+		local tx = cx + math.floor(dist * math.cos(angle))
+		local tz = cz + math.floor(dist * math.sin(angle))
+		-- small 3x3 tent: dark oak floor + log corners + wool/spruce roof
+		fill(tx-1, cy, tz-1, tx+1, cy, tz+1, W)
+		fill(tx-1, cy+1, tz-1, tx+1, cy+2, tz+1, AIR)
+		for dy = 1, 2 do
+			set(tx-1, cy+dy, tz-1, L)
+			set(tx+1, cy+dy, tz-1, L)
+			set(tx-1, cy+dy, tz+1, L)
+			set(tx+1, cy+dy, tz+1, L)
+		end
+		-- tent "cloth" roof (spruce log surrogate)
+		fill(tx-1, cy+3, tz-1, tx+1, cy+3, tz+1, c_spruce_log)
+	end
+
+	-- === Log pile + target dummy (outpost flavor) ===
+	for dx = 0, 2 do
+		set(cx + 7 + dx, cy, cz + 5, L)
+		set(cx + 7 + dx, cy+1, cz + 5, L)
+	end
 end
 
 -- Woodland mansion: large dark oak structure.
-local function place_woodland_mansion(vm, area, data, cx, cy, cz)
-	local function set(x,y,z,cid) if area:containsp({x=x,y=y,z=z}) then data[area:index(x,y,z)]=cid end end
-	local function fill(x1,y1,z1,x2,y2,z2,cid) for z=z1,z2 do for y=y1,y2 do for x=x1,x2 do set(x,y,z,cid) end end end end
-	-- Main hall: 20x8x12
-	fill(cx-10,cy,cz-6,cx+10,cy,cz+6,c_dark_oak_wood) -- floor
-	fill(cx-10,cy+1,cz-6,cx+10,cy+8,cz+6,core.CONTENT_AIR) -- clear
-	-- walls
-	for y=1,8 do
-		for dz=-6,6 do set(cx-10,cy+y,cz+dz,c_dark_oak_wood); set(cx+10,cy+y,cz+dz,c_dark_oak_wood) end
-		for dx=-10,10 do set(cx+dx,cy+y,cz-6,c_dark_oak_wood); set(cx+dx,cy+y,cz+6,c_dark_oak_wood) end
+-- ============================================================================
+-- WOODLAND MANSION — 3-floor dark oak complex with foyer + grand staircase
+-- Minecraft mansions are huge (21x21 footprint), 3 floors, with a foyer,
+-- grand staircase, and modular rooms off internal corridors. We build a
+-- simplified version: outer walls + floors, foyer with staircase, and
+-- procedurally-placed interior walls dividing each floor into rooms.
+-- ============================================================================
+local function place_woodland_mansion(vm, area, data, cx, cy, cz, seed)
+	local set = make_set(area, data)
+	local fill = make_fill(area, data)
+	local pr = PseudoRandom((seed or 0) % 1000000)
+	local AIR = core.CONTENT_AIR
+	local W = c_dark_oak_wood
+	local L = c_dark_oak_log
+	local hw, hd = 12, 9  -- half-width, half-depth (25x19 footprint)
+	local floors = 3
+	local fh = 5  -- floor height
+
+	-- Build the shell: floor, side walls, and clear interior for each of
+	-- the 3 floors. The top floor is half-size (rear half only).
+	for f = 0, floors - 1 do
+		local fy = cy + f * fh
+		local top = (f == floors - 1)
+		-- this floor's depth: top floor is rear half only
+		local d_back = hd
+		local d_front = top and 0 or -hd
+		-- floor (dark oak planks)
+		fill(cx-hw, fy, cz+d_front, cx+hw, fy, cz+d_back, W)
+		-- clear interior
+		fill(cx-hw+1, fy+1, cz+d_front+1, cx+hw-1, fy+fh-1, cz+d_back-1, AIR)
+		-- left/right side walls
+		for y = fy+1, fy+fh do
+			for dz = d_front, d_back do
+				set(cx-hw, y, cz+dz, W)
+				set(cx+hw, y, cz+dz, W)
+			end
+		end
 	end
-	fill(cx-11,cy+9,cz-7,cx+11,cy+9,cz+7,c_dark_oak_wood) -- roof
-	-- door
-	set(cx,cy+1,cz+6,core.CONTENT_AIR); set(cx,cy+2,cz+6,core.CONTENT_AIR)
-	-- windows
-	for _,dx in ipairs({-8,-4,4,8}) do set(cx+dx,cy+3,cz+6,c_glass); set(cx+dx,cy+3,cz-6,c_glass) end
-	-- interior pillars
-	for _,off in ipairs({{-7,-3},{-7,3},{7,-3},{7,3}}) do
-		for dy=1,7 do set(cx+off[1],cy+dy,cz+off[2],c_dark_oak_log) end
+
+	-- Front/back walls (rebuilt per-floor so top floor gets its own front wall)
+	for f = 0, floors - 1 do
+		local fy = cy + f * fh
+		local top = (f == floors - 1)
+		local d_front = top and 0 or -hd
+		local d_back = hd
+		for y = fy+1, fy+fh do
+			for dx = -hw, hw do
+				set(cx+dx, y, cz+d_front, W)
+				set(cx+dx, y, cz+d_back, W)
+			end
+		end
 	end
-	-- evoker spawner + chests
-	set(cx,cy+1,cz,c_spawner)
-	set(cx-9,cy+1,cz-5,c_chest); set(cx+9,cy+1,cz+5,c_chest)
-	set(cx-9,cy+1,cz+5,c_chest); set(cx+9,cy+1,cz-5,c_chest)
+
+	-- Roof: dark oak slabs over the whole footprint + overhang
+	fill(cx-hw-1, cy + floors*fh, cz-hd-1, cx+hw+1, cy + floors*fh, cz+hd+1, W)
+
+	-- === Foyer + grand staircase (ground floor, front-center) ===
+	-- Entry door
+	set(cx, cy+1, cz-hd, AIR)
+	set(cx, cy+2, cz-hd, AIR)
+	-- Grand staircase: 5 steps up from foyer to floor 2, centered
+	for step = 0, 4 do
+		fill(cx-2, cy+step, cz-hd+2+step, cx+2, cy+step, cz-hd+2+step, W)
+		fill(cx-2, cy+step+1, cz-hd+2+step, cx+2, cy+step+1, cz-hd+2+step, AIR)
+	end
+
+	-- === Interior room dividers (procedural) ===
+	-- On each floor, place 2-3 internal wall segments to create rooms.
+	for f = 0, floors - 1 do
+		local fy = cy + f * fh
+		local top = (f == floors - 1)
+		local d_front = top and 1 or -hd + 2
+		local d_back = hd - 1
+		-- internal wall running along X at a random Z
+		local wall_z = cz + (d_front + d_back) / 2
+		wall_z = math.floor(wall_z + 0.5)
+		for y = fy+1, fy+fh-1 do
+			for dx = -hw+2, hw-2, 2 do
+				set(cx+dx, y, wall_z, W)
+			end
+		end
+		-- doorway in the internal wall
+		set(cx, fy+1, wall_z, AIR)
+		set(cx, fy+2, wall_z, AIR)
+	end
+
+	-- === Windows + decor ===
+	-- Tall windows on the front facade (ground floor)
+	for _, dx in ipairs({-8, -4, 4, 8}) do
+		set(cx+dx, cy+2, cz-hd, c_glass)
+		set(cx+dx, cy+3, cz-hd, c_glass)
+	end
+	-- Corner pillars (dark oak logs) full height
+	for _, off in ipairs({{-hw,-hd},{hw,-hd},{-hw,hd},{hw,hd}}) do
+		for dy = 1, floors*fh - 1 do
+			set(cx+off[1], cy+dy, cz+off[2], L)
+		end
+	end
+
+	-- === Loot + spawners ===
+	-- Evoker spawner in the top-floor rear room (the "boss" room)
+	local top_fy = cy + (floors-1) * fh
+	set(cx, top_fy+1, cz+hd-2, c_spawner)
+	-- Chests in corners of each floor
+	for f = 0, floors - 1 do
+		local fy = cy + f * fh
+		set(cx-hw+1, fy+1, cz+hd-1, c_chest)
+		set(cx+hw-1, fy+1, cz+hd-1, c_chest)
+	end
+	-- Bookshelves along a wall (library room detail)
+	for dx = -6, -3 do
+		set(cx+dx, cy+1, cz+hd-1, c_bookshelf)
+		set(cx+dx, cy+2, cz+hd-1, c_bookshelf)
+	end
 end
 
 -- Ocean ruins: small cluster of mossy stone/sandstone blocks underwater.
@@ -922,24 +1413,127 @@ local function place_nether_fossil(vm, area, data, cx, cy, cz)
 end
 
 -- Bastion remnant: blackstone structure with gold/loot.
-local function place_bastion_remnant(vm, area, data, cx, cy, cz)
-	local function set(x,y,z,cid) if area:containsp({x=x,y=y,z=z}) then data[area:index(x,y,z)]=cid end end
-	local function fill(x1,y1,z1,x2,y2,z2,cid) for z=z1,z2 do for y=y1,y2 do for x=x1,x2 do set(x,y,z,cid) end end end end
-	-- Main hall: 12x6x12
-	fill(cx-6,cy,cz-6,cx+6,cy,cz+6,c_blackstone)
-	fill(cx-6,cy+1,cz-6,cx+6,cy+6,cz+6,core.CONTENT_AIR)
-	for y=1,6 do
-		for dz=-6,6 do set(cx-7,cy+y,cz+dz,c_blackstone); set(cx+7,cy+y,cz+dz,c_blackstone) end
-		for dx=-6,6 do set(cx+dx,cy+y,cz-7,c_blackstone); set(cx+dx,cy+y,cz+7,c_blackstone) end
+-- ============================================================================
+-- BASTION REMNANT — 4-variant procedural blackstone complex
+-- Minecraft has 4 bastion variants: bridge, hoglin stables, housing units,
+-- treasure room. We pick one deterministically from the seed. All use
+-- blackstone/polished blackstone brick construction with rampart walls.
+-- ============================================================================
+local function place_bastion_remnant(vm, area, data, cx, cy, cz, seed)
+	local set = make_set(area, data)
+	local fill = make_fill(area, data)
+	local pr = PseudoRandom((seed or 0) % 1000000)
+	local AIR = core.CONTENT_AIR
+	local BS = c_blackstone
+	local PB = c_polished_blackstone
+	local BB = c_blackstone_bricks
+	local variant = pr:next(1, 4)
+
+	-- Shared helper: hollow blackstone box with floor.
+	local function rampart(x1, z1, x2, z2, h, wall_cid)
+		wall_cid = wall_cid or BB
+		fill(x1, cy, z1, x2, cy, z2, PB)        -- floor
+		fill(x1, cy+1, z1, x2, cy+h, z2, AIR)   -- clear interior
+		for y = cy+1, cy+h do
+			for z = z1, z2 do
+				set(x1, y, z, wall_cid); set(x2, y, z, wall_cid)
+			end
+			for x = x1, x2 do
+				set(x, y, z1, wall_cid); set(x, y, z2, wall_cid)
+			end
+		end
+		fill(x1-1, cy+h+1, z1-1, x2+1, cy+h+1, z2+1, wall_cid)  -- roof overhang
 	end
-	fill(cx-8,cy+7,cz-8,cx+8,cy+7,cz+8,c_blackstone) -- roof
-	-- basalt pillars
-	for _,off in ipairs({{-5,-5},{-5,5},{5,-5},{5,5}}) do
-		for dy=1,5 do set(cx+off[1],cy+dy,cz+off[2],c_basalt) end
+
+	if variant == 1 then
+		-- === Bridge variant: large rampart + elevated bridge on pillars ===
+		rampart(cx-7, cz-7, cx+7, cz+7, 7, BB)
+		-- bridge extending +X on basalt pillars
+		for i = 8, 18 do
+			fill(cx+i, cy, cz-2, cx+i, cy, cz+2, BS)
+			fill(cx+i, cy+1, cz-2, cx+i, cy+3, cz+2, AIR)
+			-- support pillars every 3 blocks
+			if i % 3 == 0 then
+				for dy = -4, 0 do set(cx+i, cy+dy, cz-2, c_basalt); set(cx+i, cy+dy, cz+2, c_basalt) end
+			end
+		end
+		-- piglin brute spawner in the main hall
+		set(cx, cy+1, cz, c_spawner)
+		-- gold + chests
+		set(cx-5, cy+1, cz-5, c_chest)
+		set(cx+5, cy+1, cz+5, c_chest)
+		set(cx, cy+1, cz-5, c_goldblock)
+
+	elseif variant == 2 then
+		-- === Hoglin stables: three-part rampart with enclosures ===
+		rampart(cx-8, cz-6, cx+8, cz+6, 6, BB)
+		-- internal dividing walls (2 stables)
+		for _, xoff in ipairs({-3, 3}) do
+			for y = cy+1, cy+5 do
+				for dz = -5, 5 do
+					set(cx+xoff, y, cz+dz, BS)
+				end
+			end
+			-- wide doorway for animals
+			for dy = 1, 3 do set(cx+xoff, cy+dy, cz, AIR) end
+		end
+		-- hay/straw in stables (magma as surrogate for hoglin feed)
+		for _, sx in ipairs({-5, 0, 5}) do
+			set(cx+sx, cy+1, cz-3, c_magma)
+			set(cx+sx, cy+1, cz+3, c_magma)
+		end
+		set(cx, cy+1, cz, c_spawner)
+		set(cx-7, cy+1, cz-5, c_chest)
+
+	elseif variant == 3 then
+		-- === Housing units: multi-level ruined houses around courtyard ===
+		rampart(cx-8, cz-8, cx+8, cz+8, 8, BB)
+		-- upper floor (half the interior)
+		fill(cx-7, cy+4, cz-7, cx+7, cy+4, cz, PB)
+		fill(cx-7, cy+5, cz-7, cx+7, cy+7, cz, AIR)
+		-- staircase access
+		for step = 0, 3 do
+			set(cx-5+step, cy+1+step, cz+3, PB)
+		end
+		-- central courtyard nether wart patch
+		fill(cx-2, cy+1, cz+2, cx+2, cy+1, cz+5, c_soulsand)
+		for dz = 2, 5 do for dx = -2, 2 do set(cx+dx, cy+2, cz+dz, c_nether_wart) end end
+		-- loot
+		set(cx+5, cy+1, cz-5, c_chest)
+		set(cx-5, cy+5, cz-5, c_chest)
+		set(cx, cy+1, cz, c_spawner)
+
+	else
+		-- === Treasure room: tall vertical, gold blocks at the bottom ===
+		rampart(cx-6, cz-6, cx+6, cz+6, 12, BB)
+		-- lava basin at the bottom (carve out floor, replace with lava)
+		fill(cx-4, cy, cz-4, cx+4, cy, cz+4, c_nether_lava)
+		-- suspended walkways with gold blocks
+		for level = 1, 4 do
+			local ly = cy + level * 2
+			-- walkway ring
+			for i = -5, 5 do
+				set(cx+i, ly, cz-5, PB)
+				set(cx+i, ly, cz+5, PB)
+				set(cx-5, ly, cz+i, PB)
+				set(cx+5, ly, cz+i, PB)
+			end
+			-- gold pile at center of each level
+			set(cx, ly+1, cz, c_goldblock)
+		end
+		-- magma cube spawner + crying obsidian accents
+		set(cx, cy+1, cz, c_spawner)
+		set(cx-5, cy+1, cz-5, c_crying_obsidian)
+		set(cx+5, cy+1, cz+5, c_crying_obsidian)
+		set(cx, cy+13, cz, c_chest)
 	end
-	-- piglin brute spawner + chests
-	set(cx,cy+1,cz,c_spawner)
-	set(cx-5,cy+1,cz-5,c_chest); set(cx+5,cy+1,cz+5,c_chest)
+
+	-- Shared: basalt pillars at the four outer corners
+	for _, off in ipairs({{-8,-8},{-8,8},{8,-8},{8,8}}) do
+		for dy = 1, 6 do set(cx+off[1], cy+dy, cz+off[2], c_basalt) end
+	end
+	-- glowstone lighting
+	set(cx, cy+7, cz, c_glowstone)
 end
 
 -- Fossil: buried rib cage of bone blocks underground.
@@ -1090,7 +1684,7 @@ core.register_on_feature_placement(function(vm, hits)
 			-- Only place on netherrack surface (solid nether ground)
 			local surf_idx = area:index(hit.x, hit.y, hit.z)
 			if data[surf_idx] == c_netherrack then
-				place_nether_fortress(vm, area, data, hit.x, hit.y, hit.z)
+				place_nether_fortress(vm, area, data, hit.x, hit.y, hit.z, hit.seed)
 				modified = true
 			end
 
@@ -1129,7 +1723,7 @@ core.register_on_feature_placement(function(vm, hits)
 			local surf_idx = area:index(hit.x, hit.y, hit.z)
 			local surf_cid = data[surf_idx]
 			if surf_cid ~= c_sand and surf_cid ~= c_water then goto next_hit end
-			place_shipwreck(vm, area, data, hit.x, hit.y, hit.z)
+			place_shipwreck(vm, area, data, hit.x, hit.y, hit.z, hit.seed)
 			modified = true
 
 		elseif hit.zone == "village" then
@@ -1139,14 +1733,14 @@ core.register_on_feature_placement(function(vm, hits)
 			if surf_cid ~= c_grass and surf_cid ~= c_podzol then
 				goto next_hit
 			end
-			place_village(vm, area, data, hit.x, hit.y, hit.z)
+			place_village(vm, area, data, hit.x, hit.y, hit.z, hit.seed)
 			modified = true
 
 		elseif hit.zone == "end_city" then
 			-- End cities only place on end stone surface
 			local surf_idx = area:index(hit.x, hit.y, hit.z)
 			if data[surf_idx] ~= c_end_stone then goto next_hit end
-			place_end_city(vm, area, data, hit.x, hit.y, hit.z)
+			place_end_city(vm, area, data, hit.x, hit.y, hit.z, hit.seed)
 			modified = true
 
 		elseif hit.zone == "end_spike" then
@@ -1191,14 +1785,14 @@ core.register_on_feature_placement(function(vm, hits)
 		elseif hit.zone == "pillager_outpost" then
 			local surf_idx = area:index(hit.x, hit.y, hit.z)
 			if data[surf_idx] == c_grass or data[surf_idx] == c_podzol then
-				place_pillager_outpost(vm, area, data, hit.x, hit.y, hit.z)
+				place_pillager_outpost(vm, area, data, hit.x, hit.y, hit.z, hit.seed)
 				modified = true
 			end
 
 		elseif hit.zone == "woodland_mansion" then
 			local surf_idx = area:index(hit.x, hit.y, hit.z)
 			if data[surf_idx] == c_grass then
-				place_woodland_mansion(vm, area, data, hit.x, hit.y, hit.z)
+				place_woodland_mansion(vm, area, data, hit.x, hit.y, hit.z, hit.seed)
 				modified = true
 			end
 
@@ -1219,7 +1813,7 @@ core.register_on_feature_placement(function(vm, hits)
 		elseif hit.zone == "bastion_remnant" then
 			local surf_idx = area:index(hit.x, hit.y, hit.z)
 			if data[surf_idx] == c_netherrack then
-				place_bastion_remnant(vm, area, data, hit.x, hit.y, hit.z)
+				place_bastion_remnant(vm, area, data, hit.x, hit.y, hit.z, hit.seed)
 				modified = true
 			end
 
@@ -1317,7 +1911,7 @@ core.register_on_generated(function(genvm, minp, maxp, blockseed)
 			end
 		end
 		if cy then
-			place_ancient_city(vm, area, data, cx, cy, cz)
+			place_ancient_city(vm, area, data, cx, cy, cz, blockseed)
 			modified = true
 		end
 	end

@@ -787,7 +787,7 @@ minetest.register_decoration({
 	deco_type = "simple", decoration = "mcl_core:reeds",
 	place_on = {"mcl_core:dirt_with_grass", "mcl_core:sand", "mcl_core:podzol"},
 	biomes = {"plains", "forest", "beach", "swamp", "jungle", "taiga"},
-	fill_ratio = 0.02, height = 2, height_max = 3,
+	fill_ratio = 0.05, height = 2, height_max = 3,
 	-- Require at least 1 adjacent water block. Without this, sugar cane
 	-- spawns anywhere in the biome (including the middle of a desert).
 	spawn_by = {"mcl_core:water_source"},

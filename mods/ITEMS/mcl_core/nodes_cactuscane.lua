@@ -175,7 +175,7 @@ core.register_node("mcl_core:reeds", {
 		if node.param2 == 0 then
 			node.param2 = mcl_core.get_grass_palette_index(pos)
 			if node.param2 ~= 0 then
-				core.set_node(pos, node)
+				core.swap_node(pos, node)
 			end
 		end
 	end,

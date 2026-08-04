@@ -12,8 +12,13 @@ local S = {
 		"/schematics/mcl_core_oak_v6.mts",
 		"/schematics/mcl_core_oak_classic.mts",
 	},
+	oak_large = {
+		"/schematics/mcl_core_oak_large_1.mts",
+		"/schematics/mcl_core_oak_large_2.mts",
+	},
 	birch = {
 		"/schematics/mcl_core_birch.mts",
+		"/schematics/mcl_core_birch_tall.mts",
 	},
 	spruce = {
 		"/schematics/mcl_core_spruce_1.mts",
@@ -22,15 +27,47 @@ local S = {
 		"/schematics/mcl_core_spruce_4.mts",
 		"/schematics/mcl_core_spruce_5.mts",
 	},
+	jungle = {
+		"/schematics/mcl_core_jungle_tree.mts",
+		"/schematics/mcl_core_jungle_tree_2.mts",
+		"/schematics/mcl_core_jungle_tree_3.mts",
+	},
+	acacia = {
+		"/schematics/mcl_core_acacia_1.mts",
+		"/schematics/mcl_core_acacia_2.mts",
+		"/schematics/mcl_core_acacia_3.mts",
+		"/schematics/mcl_core_acacia_4.mts",
+		"/schematics/mcl_core_acacia_5.mts",
+	},
+	dark_oak = {
+		"/schematics/mcl_core_dark_oak.mts",
+	},
+	swamp_oak = {
+		"/schematics/mcl_core_oak_swamp.mts",
+	},
 }
 
--- Map biome name → list of tree types that can grow there.
--- Empty/missing entry = no trees (desert, beach, mountains, etc).
+-- Map biome name → { tree types, density multiplier }.
+-- density is the fraction of C++ tree hits that actually place a tree.
+-- The C++ fires at probability=0.04 per column (~256 hits/chunk); the
+-- density multiplier scales that per biome to match Minecraft coverage:
+--   forest/jungle: 1.0 (dense, ~10% tree cover)
+--   taiga:         0.6 (moderate spruce forest)
+--   plains:        0.08 (sparse — occasional oak)
+--   snowy_tundra:  0.04 (very sparse)
+--   savanna:       0.15 (sparse acacia)
+--   swamp:         0.4 (moderate swamp oaks)
+--   mushroom:      0.3 (mushroom "trees")
+-- Missing entry = no trees (desert, beach, ocean, mountains, etc).
 local biome_trees = {
-	forest = { "oak", "birch" },
-	plains = { "oak" },
-	taiga  = { "spruce" },
-	snowy_tundra = { "spruce" },
+	forest        = { trees = { "oak", "birch", "oak_large" }, density = 1.0 },
+	plains        = { trees = { "oak" },                        density = 0.08 },
+	taiga         = { trees = { "spruce" },                     density = 0.6 },
+	snowy_tundra  = { trees = { "spruce" },                     density = 0.04 },
+	jungle        = { trees = { "jungle", "oak" },              density = 1.0 },
+	savanna       = { trees = { "acacia" },                     density = 0.15 },
+	swamp         = { trees = { "swamp_oak" },                  density = 0.4 },
+	mushroom      = { trees = { "oak" },                        density = 0.3 }, -- mushroom surrogate
 }
 
 -- place_schematic_on_vmanip needs the game root prepended to schem paths.
@@ -1653,11 +1690,18 @@ core.register_on_feature_placement(function(vm, hits)
 			if not bdata then goto next_hit end
 			local biome_name = core.get_biome_name(bdata.biome)
 			if not biome_name then goto next_hit end
-			local tree_types = biome_trees[biome_name]
-			if not tree_types or #tree_types == 0 then goto next_hit end
+			local bt = biome_trees[biome_name]
+			if not bt or #bt.trees == 0 then goto next_hit end
 
+			-- Per-biome density filter: the C++ zone fires at a fixed rate
+			-- (~4% per column); scale that by the biome's density multiplier
+			-- so forests stay dense and plains stay sparse.
 			local pr = PseudoRandom(hit.seed % 1000000)
-			local tree_type = tree_types[pr:next(1, #tree_types)]
+			if pr:next(1, 1000) > bt.density * 1000 then
+				goto next_hit
+			end
+
+			local tree_type = bt.trees[pr:next(1, #bt.trees)]
 			local schem = pick_schematic(tree_type, hit.seed)
 			if not schem then goto next_hit end
 

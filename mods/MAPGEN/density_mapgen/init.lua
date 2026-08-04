@@ -782,12 +782,16 @@ minetest.register_decoration({
 	biomes = {"desert"},
 	fill_ratio = 0.02, height = 3, height_max = 4,
 })
--- Sugar cane: near water in grassy biomes
+-- Sugar cane: only adjacent to water (shorelines, riverbanks, swamps)
 minetest.register_decoration({
 	deco_type = "simple", decoration = "mcl_core:reeds",
-	place_on = {"mcl_core:dirt_with_grass", "mcl_core:sand"},
-	biomes = {"plains", "forest", "beach"},
-	fill_ratio = 0.03, height = 2, height_max = 3,
+	place_on = {"mcl_core:dirt_with_grass", "mcl_core:sand", "mcl_core:podzol"},
+	biomes = {"plains", "forest", "beach", "swamp", "jungle", "taiga"},
+	fill_ratio = 0.02, height = 2, height_max = 3,
+	-- Require at least 1 adjacent water block. Without this, sugar cane
+	-- spawns anywhere in the biome (including the middle of a desert).
+	spawn_by = {"mcl_core:water_source"},
+	num_spawn_by = 1,
 })
 
 -- Mushrooms: dark forest floor

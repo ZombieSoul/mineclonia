@@ -289,15 +289,44 @@ minetest.register_dimension("overworld", {
 	},
 	density = {
 		type = "subtract",
-		-- terrain: solid below a bumpy surface line
+		-- terrain: solid below a bumpy surface line.
+		--
+		-- Design: the surface height is driven by TWO noise layers:
+		--   1. "continental" (large scale, spread=500): sets the base
+		--      elevation. Most of the range is near zero → near sea level.
+		--      Occasional high values create raised plateaus/hills.
+		--   2. "detail" (medium scale, spread=350, very low amplitude):
+		--      gentle rolling hills on top of the base. Scale=0.06 → only
+		--      ±3 blocks of variation, so most terrain reads as flat.
+		--
+		-- Key lesson: the old single-noise approach (scale=0.6, spread=100,
+		-- 4 octaves) swung ±30 blocks every ~100 blocks — constant steep
+		-- mountains with no flat areas. The fix is much lower amplitude
+		-- AND larger spread, so height changes are gradual and infrequent.
 		a = {
 			type = "subtract",
 			a = { type = "y_gradient", y_min = -32, y_max = 96, low = 1.0, high = -1.0 },
 			b = {
-				type = "noise",
-				params = {
-					offset = 0, scale = 0.6, spread = {x=100, y=100, z=100},
-					seed = 1337, octaves = 4, persist = 0.5,
+				type = "add",
+				-- Continental: base elevation. Offset=-0.1 biases toward
+				-- slightly below the gradient midpoint (lower terrain).
+				-- Scale=0.2 → ±10 blocks of large-scale height variation,
+				-- but only at 500-block spacing (very gradual).
+				a = {
+					type = "noise",
+					params = {
+						offset = -0.1, scale = 0.2, spread = {x=500, y=500, z=500},
+						seed = 1337, octaves = 2, persist = 0.5,
+					},
+				},
+				-- Detail: very gentle rolling hills. Scale=0.06 → ±3 blocks.
+				-- Spread=350 so variation is extremely gradual.
+				b = {
+					type = "noise",
+					params = {
+						offset = 0, scale = 0.06, spread = {x=350, y=350, z=350},
+						seed = 7331, octaves = 2, persist = 0.4,
+					},
 				},
 			},
 		},

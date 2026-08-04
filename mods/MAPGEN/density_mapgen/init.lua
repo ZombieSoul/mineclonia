@@ -328,47 +328,67 @@ minetest.register_dimension("overworld", {
 				-- terrain_offset: nested spline mapping continents × erosion
 				-- to a height offset. Higher offset = higher terrain surface.
 				b = {
-					type = "spline",
-					-- Continentalness: range roughly -1.0 to +1.0.
-					-- spread=1024 → very large-scale regions.
-					input = {
-						type = "noise",
-						params = {
-							offset = 0, scale = 1, spread = {x=1024, y=1024, z=1024},
-							seed = 1337, octaves = 2, persist = 0.5,
+					type = "add",
+					-- Main offset from the nested spline (large-scale height)
+					a = {
+						type = "spline",
+						-- Continentalness: range roughly -1.0 to +1.0.
+						-- spread=1024, 4 octaves → large-scale regions with
+						-- enough octave layering to avoid regular banding.
+						input = {
+							type = "noise",
+							params = {
+								offset = 0, scale = 1, spread = {x=1024, y=1024, z=1024},
+								seed = 1337, octaves = 4, persist = 0.5,
+							},
+						},
+						points = {
+							-- Deep ocean: well below sea level (offset < 0 lowers terrain)
+							{ location = -0.8, value = -0.35, derivative = 0.0 },
+							-- Shallow ocean / coast transition
+							{ location = -0.3, value = -0.12, derivative = 0.2 },
+							-- Near-inland (just above sea level): erosion starts to matter
+							{ location = 0.0, value = {
+								-- Sub-spline on erosion: low erosion = slight hills,
+								-- high erosion = flat near sea level.
+								-- 4 octaves to avoid banding.
+								noise = {
+									offset = 0, scale = 1, spread = {x=512, y=512, z=512},
+									seed = 7331, octaves = 4, persist = 0.5,
+								},
+								points = {
+									{ location = -0.7, value = 0.12, derivative = 0.0 }, -- low erosion: gentle hills
+									{ location =  0.3, value = 0.02, derivative = 0.0 }, -- high erosion: flat
+								},
+							}, derivative = 0.3 },
+							-- Mid-inland: erosion has strong effect (mountains vs plains)
+							{ location = 0.4, value = {
+								noise = {
+									offset = 0, scale = 1, spread = {x=512, y=512, z=512},
+									seed = 7331, octaves = 4, persist = 0.5,
+								},
+								points = {
+									{ location = -0.7, value = 0.45, derivative = 0.0 }, -- mountains (low erosion)
+									{ location =  0.3, value = 0.05, derivative = 0.0 }, -- plains (high erosion)
+								},
+							}, derivative = 0.3 },
+							-- Far inland: high plateaus regardless of erosion
+							{ location = 1.0, value = 0.60, derivative = 0.2 },
 						},
 					},
-					points = {
-						-- Deep ocean: well below sea level (offset < 0 lowers terrain)
-						{ location = -0.8, value = -0.35, derivative = 0.0 },
-						-- Shallow ocean / coast transition
-						{ location = -0.3, value = -0.12, derivative = 0.2 },
-						-- Near-inland (just above sea level): erosion starts to matter
-						{ location = 0.0, value = {
-							-- Sub-spline on erosion: low erosion = slight hills,
-							-- high erosion = flat near sea level.
-							noise = {
-								offset = 0, scale = 1, spread = {x=512, y=512, z=512},
-								seed = 7331, octaves = 2, persist = 0.5,
-							},
-							points = {
-								{ location = -0.7, value = 0.12, derivative = 0.0 }, -- low erosion: gentle hills
-								{ location =  0.3, value = 0.02, derivative = 0.0 }, -- high erosion: flat
-							},
-						}, derivative = 0.3 },
-						-- Mid-inland: erosion has strong effect (mountains vs plains)
-						{ location = 0.4, value = {
-							noise = {
-								offset = 0, scale = 1, spread = {x=512, y=512, z=512},
-								seed = 7331, octaves = 2, persist = 0.5,
-							},
-							points = {
-								{ location = -0.7, value = 0.45, derivative = 0.0 }, -- mountains (low erosion)
-								{ location =  0.3, value = 0.05, derivative = 0.0 }, -- plains (high erosion)
-							},
-						}, derivative = 0.3 },
-						-- Far inland: high plateaus regardless of erosion
-						{ location = 1.0, value = 0.60, derivative = 0.2 },
+					-- Fine detail: small high-frequency noise to break up the
+					-- regularity of the large-scale splines. Without this, the
+					-- terrain surface follows the spline too smoothly and the
+					-- underlying noise lattice structure shows through as subtle
+					-- stripes. A small amount of 3-octave noise at medium scale
+					-- adds organic irregularity without changing the overall
+					-- terrain shape. Scale=0.04 → only ±2 blocks of variation.
+					b = {
+						type = "noise",
+						params = {
+							offset = 0, scale = 0.04, spread = {x=160, y=160, z=160},
+							seed = 9999, octaves = 3, persist = 0.5,
+						},
 					},
 				},
 			},
@@ -377,30 +397,28 @@ minetest.register_dimension("overworld", {
 			-- subtract a small amount to lower the terrain, creating river
 			-- channels. The abs() produces a V-shape: zero at the river
 			-- centerline, increasing away from it.
+			-- 3 octaves (not 1!) so the ridge pattern isn't a perfect grid.
 			b = {
 				type = "multiply",
-				-- River strength: only carve where ridges is near zero.
-				-- clamp(0.15 - abs(ridges), 0, 0.15) gives a narrow band.
 				a = {
 					type = "clamp",
 					input = {
 						type = "subtract",
-						a = 0.15,
+						a = 0.10,
 						b = {
 							type = "abs",
 							input = {
 								type = "noise",
 								params = {
 									offset = 0, scale = 1, spread = {x=200, y=200, z=200},
-									seed = 5555, octaves = 1, persist = 0.5,
+									seed = 5555, octaves = 3, persist = 0.5,
 								},
 							},
 						},
 					},
-					min = 0.0, max = 0.15,
+					min = 0.0, max = 0.10,
 				},
-				-- Scale the carve strength (0.15 max → lowers terrain ~7 blocks)
-				b = 0.15,
+				b = 0.10,
 			},
 		},
 		-- cave_carve: depth-gated cave signal (subtracted from terrain)

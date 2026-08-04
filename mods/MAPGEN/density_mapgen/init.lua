@@ -289,45 +289,118 @@ minetest.register_dimension("overworld", {
 	},
 	density = {
 		type = "subtract",
-		-- terrain: solid below a bumpy surface line.
+		-- Minecraft-style terrain using nested splines.
 		--
-		-- Design: the surface height is driven by TWO noise layers:
-		--   1. "continental" (large scale, spread=500): sets the base
-		--      elevation. Most of the range is near zero → near sea level.
-		--      Occasional high values create raised plateaus/hills.
-		--   2. "detail" (medium scale, spread=350, very low amplitude):
-		--      gentle rolling hills on top of the base. Scale=0.06 → only
-		--      ±3 blocks of variation, so most terrain reads as flat.
+		-- Terrain height is driven by TWO independent noise axes:
+		--   1. Continentalness (very large scale): ocean vs land vs mountains.
+		--      spread=1024 so continents are huge regions, not per-chunk noise.
+		--   2. Erosion (large scale): flat vs hilly WITHIN a continent.
+		--      spread=512 so erosion zones are broad.
 		--
-		-- Key lesson: the old single-noise approach (scale=0.6, spread=100,
-		-- 4 octaves) swung ±30 blocks every ~100 blocks — constant steep
-		-- mountains with no flat areas. The fix is much lower amplitude
-		-- AND larger spread, so height changes are gradual and infrequent.
+		-- The terrain offset is a nested spline:
+		--   offset = spline(continentalness) {
+		--     ocean:  flat negative (below sea level)
+		--     coast:  near zero (beaches)
+		--     land:   nested spline(erosion) → flat or hilly
+		--     inland: higher, with stronger erosion influence (mountains)
+		--   }
+		--
+		-- This is fundamentally different from the old approach (single noise
+		-- with fixed amplitude everywhere). With nested splines, a high-erosion
+		-- area near the coast is gently rolling, while the same erosion value
+		-- far inland produces mountains. The terrain TYPE depends on the
+		-- COMBINATION of both axes.
+		--
+		-- River valleys: a separate ridges noise carves narrow valleys where
+		-- the ridges value is near zero. This subtracts from the terrain
+		-- density, creating lower terrain along river lines.
+		--
+		-- Composition: final = terrain - cave_carve
+		--   terrain = y_gradient - offset - river_carve
+		--   cave_carve = depth-gated tube noise (unchanged from before)
 		a = {
 			type = "subtract",
-			a = { type = "y_gradient", y_min = -32, y_max = 96, low = 1.0, high = -1.0 },
-			b = {
-				type = "add",
-				-- Continental: base elevation. Offset=-0.1 biases toward
-				-- slightly below the gradient midpoint (lower terrain).
-				-- Scale=0.2 → ±10 blocks of large-scale height variation,
-				-- but only at 500-block spacing (very gradual).
-				a = {
-					type = "noise",
-					params = {
-						offset = -0.1, scale = 0.2, spread = {x=500, y=500, z=500},
-						seed = 1337, octaves = 2, persist = 0.5,
-					},
-				},
-				-- Detail: very gentle rolling hills. Scale=0.06 → ±3 blocks.
-				-- Spread=350 so variation is extremely gradual.
+			a = {
+				type = "subtract",
+				-- y_gradient: +1 at Y=-32 (deep solid), -1 at Y=96 (high air).
+				-- Surface (density=0) at Y=32 when offset=0.
+				a = { type = "y_gradient", y_min = -32, y_max = 96, low = 1.0, high = -1.0 },
+				-- terrain_offset: nested spline mapping continents × erosion
+				-- to a height offset. Higher offset = higher terrain surface.
 				b = {
-					type = "noise",
-					params = {
-						offset = 0, scale = 0.06, spread = {x=350, y=350, z=350},
-						seed = 7331, octaves = 2, persist = 0.4,
+					type = "spline",
+					-- Continentalness: range roughly -1.0 to +1.0.
+					-- spread=1024 → very large-scale regions.
+					input = {
+						type = "noise",
+						params = {
+							offset = 0, scale = 1, spread = {x=1024, y=1024, z=1024},
+							seed = 1337, octaves = 2, persist = 0.5,
+						},
+					},
+					points = {
+						-- Deep ocean: well below sea level (offset < 0 lowers terrain)
+						{ location = -0.8, value = -0.35, derivative = 0.0 },
+						-- Shallow ocean / coast transition
+						{ location = -0.3, value = -0.12, derivative = 0.2 },
+						-- Near-inland (just above sea level): erosion starts to matter
+						{ location = 0.0, value = {
+							-- Sub-spline on erosion: low erosion = slight hills,
+							-- high erosion = flat near sea level.
+							noise = {
+								offset = 0, scale = 1, spread = {x=512, y=512, z=512},
+								seed = 7331, octaves = 2, persist = 0.5,
+							},
+							points = {
+								{ location = -0.7, value = 0.12, derivative = 0.0 }, -- low erosion: gentle hills
+								{ location =  0.3, value = 0.02, derivative = 0.0 }, -- high erosion: flat
+							},
+						}, derivative = 0.3 },
+						-- Mid-inland: erosion has strong effect (mountains vs plains)
+						{ location = 0.4, value = {
+							noise = {
+								offset = 0, scale = 1, spread = {x=512, y=512, z=512},
+								seed = 7331, octaves = 2, persist = 0.5,
+							},
+							points = {
+								{ location = -0.7, value = 0.45, derivative = 0.0 }, -- mountains (low erosion)
+								{ location =  0.3, value = 0.05, derivative = 0.0 }, -- plains (high erosion)
+							},
+						}, derivative = 0.3 },
+						-- Far inland: high plateaus regardless of erosion
+						{ location = 1.0, value = 0.60, derivative = 0.2 },
 					},
 				},
+			},
+			-- river_carve: narrow valleys carved by ridges noise.
+			-- Where the ridges (folded weirdness) value is near zero, we
+			-- subtract a small amount to lower the terrain, creating river
+			-- channels. The abs() produces a V-shape: zero at the river
+			-- centerline, increasing away from it.
+			b = {
+				type = "multiply",
+				-- River strength: only carve where ridges is near zero.
+				-- clamp(0.15 - abs(ridges), 0, 0.15) gives a narrow band.
+				a = {
+					type = "clamp",
+					input = {
+						type = "subtract",
+						a = 0.15,
+						b = {
+							type = "abs",
+							input = {
+								type = "noise",
+								params = {
+									offset = 0, scale = 1, spread = {x=200, y=200, z=200},
+									seed = 5555, octaves = 1, persist = 0.5,
+								},
+							},
+						},
+					},
+					min = 0.0, max = 0.15,
+				},
+				-- Scale the carve strength (0.15 max → lowers terrain ~7 blocks)
+				b = 0.15,
 			},
 		},
 		-- cave_carve: depth-gated cave signal (subtracted from terrain)

@@ -74,6 +74,13 @@ local biome_trees = {
 -- In the mapgen env, core.get_modpath is available, so use mcl_core's path.
 local mcl_core_path = core.get_modpath("mcl_core")
 
+-- Cache: schematic path → {trunk_offset_y, size_y}. The trunk offset is
+-- the Y coordinate of the first trunk block in the schematic. Tree
+-- schematics don't start their trunk at Y=0 — they have air/leaves below
+-- it. We need to shift the placement position DOWN by this offset so the
+-- trunk base sits flush on the ground surface.
+local schem_offset_cache = {}
+
 -- Resolve a tree-type name to a concrete schematic file path, picking
 -- deterministically from the list using the hit's seed.
 local function pick_schematic(tree_type, seed)
@@ -87,6 +94,35 @@ local function pick_schematic(tree_type, seed)
 	-- Deterministic pick so the same position always gets the same tree.
 	local pr = PseudoRandom(seed % 1000000)
 	return mcl_core_path .. list[pr:next(1, #list)]
+end
+
+-- Get the trunk-base Y offset for a schematic path. Reads the schematic
+-- once, scans for the first trunk block in the center column, and caches
+-- the result. Returns the Y offset to subtract from the placement position.
+local function get_schematic_offset_y(schem_path)
+	if schem_offset_cache[schem_path] then
+		return schem_offset_cache[schem_path]
+	end
+	local schem = core.read_schematic(schem_path, {})
+	if not schem or not schem.size or not schem.data then
+		schem_offset_cache[schem_path] = 0
+		return 0
+	end
+	local sx, sy, sz = schem.size.x, schem.size.y, schem.size.z
+	local cx, cz = math.floor(sx / 2), math.floor(sz / 2)
+	-- Scan the center column top-to-bottom for the first trunk block.
+	local offset = 0
+	for y = 0, sy - 1 do
+		local idx = (y * sz * sx + cz * sx + cx) + 1
+		local node = schem.data[idx]
+		local name = type(node) == "table" and node.name or tostring(node)
+		if name and name:match("tree") then
+			offset = y
+			break
+		end
+	end
+	schem_offset_cache[schem_path] = offset
+	return offset
 end
 
 ----------------------------------------------------------------------
@@ -1683,6 +1719,12 @@ core.register_on_feature_placement(function(vm, hits)
 	local data = vm:get_data()
 	local modified = false
 
+	-- Minimum tree spacing is now enforced in the C++ engine via
+	-- min_spacing=5 on the zone definition (deterministic grid check,
+	-- cross-chunk-safe). The per-callback distance tracking is no longer
+	-- needed — it couldn't see across chunk boundaries and allowed
+	-- overlapping trees at chunk edges.
+
 	for _, hit in ipairs(hits) do
 		if hit.zone == "trees" then
 			local pos = { x = hit.x, y = hit.y, z = hit.z }
@@ -1702,10 +1744,16 @@ core.register_on_feature_placement(function(vm, hits)
 			end
 
 			local tree_type = bt.trees[pr:next(1, #bt.trees)]
-			local schem = pick_schematic(tree_type, hit.seed)
-			if not schem then goto next_hit end
+			local schem_path = pick_schematic(tree_type, hit.seed)
+			if not schem_path then goto next_hit end
 
-			core.place_schematic_on_vmanip(vm, pos, schem, "random",
+			-- Shift the placement Y down by the trunk's offset within the
+			-- schematic. Tree schematics have air/leaves below the trunk;
+			-- without this correction the trunk would float above ground.
+			local trunk_offset = get_schematic_offset_y(schem_path)
+			local place_pos = { x = hit.x, y = hit.y - trunk_offset, z = hit.z }
+
+			core.place_schematic_on_vmanip(vm, place_pos, schem_path, "random",
 				nil, false,
 				{ place_center_x = true, place_center_y = false,
 				  place_center_z = true })

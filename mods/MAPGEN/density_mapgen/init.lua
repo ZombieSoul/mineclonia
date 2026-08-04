@@ -190,10 +190,14 @@ minetest.register_dimension("overworld", {
 	-- The depth gate ramps from 0 at Y=8 (surface protected) to 4 at Y=-20.
 	feature_zones = {
 		-- Trees are DECORATIONS: many per chunk, per-column probability.
+		-- min_spacing=5 enforces a minimum 5-block gap between tree trunks,
+		-- cross-chunk-safe via a deterministic grid check in the C++ engine.
+		-- This prevents trees from overlapping across chunk boundaries.
 		{
 			name = "trees",
 			where = { type = "constant", value = 1.0 },
-			probability = 0.04,        -- per-column: ~256 trees/chunk in forest
+			probability = 0.04,        -- per-column: ~256 candidates/chunk
+			min_spacing = 5,           -- engine enforces ≥5 blocks between trunks
 			-- per_chunk defaults to false
 		},
 		-- Everything below is a STRUCTURE: per_chunk = true, at most ONE per chunk.

@@ -239,8 +239,8 @@ minetest.register_dimension("overworld", {
 			name = "village",
 			where = { type = "constant", value = 1.0 },
 			per_chunk = true,
-			chunk_grid_spacing = 7,    -- MC spacing=34
-			probability = 0.5,
+			chunk_grid_spacing = 3,    -- 1 eligible per 3×3 chunk area
+			probability = 0.7,         -- 70% of eligible chunks
 		},
 		{
 			name = "ocean_monument",

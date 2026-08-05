@@ -159,6 +159,7 @@ local c_lava = core.get_content_id("mcl_core:lava_source")
 local c_cobble = core.get_content_id("mcl_core:cobble")
 local c_grass_path = core.get_content_id("mcl_core:grass_path")
 local c_grass = core.get_content_id("mcl_core:dirt_with_grass")
+local c_coarse_dirt = core.get_content_id("mcl_core:coarse_dirt")
 local c_deepslate = core.get_content_id("mcl_deepslate:deepslate")
 local c_deepslate_reinf = core.get_content_id("mcl_deepslate:deepslate_reinforced")
 local c_sculk = core.get_content_id("mcl_sculk:sculk")
@@ -1819,10 +1820,11 @@ core.register_on_feature_placement(function(vm, hits)
 			modified = true
 
 		elseif hit.zone == "village" then
-			-- Villages generate on grass or podzol (not sand, water, or snow)
+			-- Villages generate on grass, podzol, or coarse dirt (savanna).
 			local surf_idx = area:index(hit.x, hit.y, hit.z)
 			local surf_cid = data[surf_idx]
-			if surf_cid ~= c_grass and surf_cid ~= c_podzol then
+			if surf_cid ~= c_grass and surf_cid ~= c_podzol
+					and surf_cid ~= c_coarse_dirt then
 				goto next_hit
 			end
 			place_village(vm, area, data, hit.x, hit.y, hit.z, hit.seed)

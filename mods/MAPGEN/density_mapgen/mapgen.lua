@@ -857,89 +857,145 @@ local function place_village(vm, area, data, cx, cy, cz, seed)
 	local fill = make_fill(area, data)
 	local pr = PseudoRandom((seed or 0) % 1000000)
 	local AIR = core.CONTENT_AIR
+	local function safe_name(cid)
+		if cid == core.CONTENT_IGNORE then return nil end
+		local ok, name = pcall(core.get_name_from_content_id, cid)
+		return ok and name or nil
+	end
 
-	-- Build a small house (5x4x5 footprint) with style variant.
-	-- variant: 1=cobble+wheat, 2=wood+glass, 3=brick+bookshelf
-	local function house(hx, hz, variant)
+	-- Helper: place a 2-high doorway (air gap in a wall facing the center)
+	local function doorway(wx, wy, wz)
+		set(wx, wy,   wz, AIR)
+		set(wx, wy+1, wz, AIR)
+	end
+
+	-- House type 1: small hut (4x3x4, cobble walls, flat wood roof)
+	local function hut(hx, hz)
 		local wall = c_cobble
-		local roof = c_oak_wood
-		local decor = c_chest
-		if variant == 2 then wall = c_oak_planks; roof = c_oak_wood; decor = c_bookshelf
-		elseif variant == 3 then wall = c_stonebrick; roof = c_oak_wood; decor = c_glass end
-		-- floor
-		fill(hx-2, cy, hz-2, hx+2, cy, hz+2, c_oak_planks)
-		-- clear interior
-		fill(hx-2, cy+1, hz-2, hx+2, cy+3, hz+2, AIR)
-		-- walls
+		fill(hx-2, cy, hz-2, hx+2, cy, hz+2, c_oak_planks)  -- floor
+		fill(hx-2, cy+1, hz-2, hx+2, cy+3, hz+2, AIR)       -- clear
 		for dy = 1, 3 do
-			for dz = -2, 2 do
-				set(hx-2, cy+dy, hz+dz, wall)
-				set(hx+2, cy+dy, hz+dz, wall)
-			end
-			for dx = -2, 2 do
-				set(hx+dx, cy+dy, hz-2, wall)
-				set(hx+dx, cy+dy, hz+2, wall)
+			for dz = -2, 2 do set(hx-2, cy+dy, hz+dz, wall); set(hx+2, cy+dy, hz+dz, wall) end
+			for dx = -2, 2 do set(hx+dx, cy+dy, hz-2, wall); set(hx+dx, cy+dy, hz+2, wall) end
+		end
+		set(hx-2, cy+2, hz, c_glass)  -- window
+		doorway(hx, cy, hz+2)          -- door facing +Z (toward center)
+		fill(hx-3, cy+4, hz-3, hx+3, cy+4, hz+3, c_oak_wood)  -- flat roof
+		set(hx, cy+3, hz, c_torch)
+		set(hx-1, cy+1, hz-1, c_chest)
+	end
+
+	-- House type 2: medium house with gable roof (5x4x6, planks walls)
+	local function medium_house(hx, hz)
+		local wall = c_oak_planks
+		local hw, hd = 2, 3
+		fill(hx-hw, cy, hz-hd, hx+hw, cy, hz+hd, c_oak_planks)
+		fill(hx-hw, cy+1, hz-hd, hx+hw, cy+4, hz+hd, AIR)
+		for dy = 1, 4 do
+			for dz = -hd, hd do set(hx-hw, cy+dy, hz+dz, wall); set(hx+hw, cy+dy, hz+dz, wall) end
+			for dx = -hw, hw do set(hx+dx, cy+dy, hz-hd, wall); set(hx+dx, cy+dy, hz+hd, wall) end
+		end
+		-- Gable roof: stepped rows getting narrower
+		for level = 0, 2 do
+			local rw = hw + 1 - level
+			for dz = -hd-1, hd+1 do
+				set(hx-rw, cy+5+level, hz+dz, c_oak_wood)
+				set(hx+rw, cy+5+level, hz+dz, c_oak_wood)
 			end
 		end
+		-- roof cap
+		for dz = -hd-1, hd+1 do set(hx, cy+8, hz+dz, c_oak_wood) end
 		-- windows
+		set(hx-hw, cy+2, hz, c_glass)
+		set(hx+hw, cy+2, hz, c_glass)
+		set(hx-hw, cy+2, hz-2, c_glass)
+		set(hx+hw, cy+2, hz+2, c_glass)
+		-- door
+		doorway(hx, cy, hz+hd)
+		-- interior: bed surrogate (wool), table surrogate (fence+slab)
+		set(hx-1, cy+1, hz, c_oak_wood)
+		set(hx-1, cy+2, hz, c_oak_wood)
+		set(hx+1, cy+1, hz-1, c_fence)
+		set(hx, cy+4, hz, c_torch)
+		set(hx+1, cy+1, hz+1, c_chest)
+	end
+
+	-- House type 3: L-shaped house (two wings at right angles)
+	local function l_house(hx, hz)
+		local wall = c_stonebrick
+		-- Main wing: 5x4x4
+		fill(hx-2, cy, hz-1, hx+2, cy, hz+3, c_oak_planks)
+		fill(hx-2, cy+1, hz-1, hx+2, cy+3, hz+3, AIR)
+		for dy = 1, 3 do
+			for dz = -1, 3 do set(hx-2, cy+dy, hz+dz, wall); set(hx+2, cy+dy, hz+dz, wall) end
+			set(hx-1, cy+dy, hz-1, wall); set(hx, cy+dy, hz-1, wall); set(hx+1, cy+dy, hz-1, wall)
+			for dx = -2, 2 do set(hx+dx, cy+dy, hz+3, wall) end
+		end
+		-- Side wing extension: 3x4x3 (offset to the left)
+		fill(hx-4, cy, hz-1, hx-2, cy, hz+1, c_oak_planks)
+		fill(hx-4, cy+1, hz-1, hx-2, cy+3, hz+1, AIR)
+		for dy = 1, 3 do
+			set(hx-4, cy+dy, hz-1, wall); set(hx-4, cy+dy, hz, wall); set(hx-4, cy+dy, hz+1, wall)
+			for dz = -1, 1 do set(hx-4, cy+dy, hz+dz, wall) end
+			set(hx-3, cy+dy, hz+1, wall); set(hx-4, cy+dy, hz+1, wall)
+		end
+		-- Roof for both wings (flat, stepped)
+		fill(hx-4, cy+4, hz-2, hx+3, cy+4, hz+4, c_oak_wood)
+		-- Door on main wing
+		doorway(hx, cy, hz+3)
+		-- Windows
+		set(hx+2, cy+2, hz+1, c_glass)
+		set(hx-4, cy+2, hz, c_glass)
+		-- Interior: bookshelf in side wing, bed in main
+		set(hx-3, cy+1, hz, c_bookshelf)
+		set(hx-3, cy+2, hz, c_bookshelf)
+		set(hx+1, cy+1, hz+1, c_oak_wood)
+		set(hx+1, cy+2, hz+1, c_oak_wood)
+		set(hx, cy+3, hz+1, c_torch)
+	end
+
+	-- House type 4: butchery/smoker (small stone building with chimney)
+	local function butchery(hx, hz)
+		local wall = c_cobble
+		fill(hx-2, cy, hz-2, hx+2, cy, hz+2, c_oak_planks)
+		fill(hx-2, cy+1, hz-2, hx+2, cy+3, hz+2, AIR)
+		for dy = 1, 3 do
+			for dz = -2, 2 do set(hx-2, cy+dy, hz+dz, wall); set(hx+2, cy+dy, hz+dz, wall) end
+			for dx = -2, 2 do set(hx+dx, cy+dy, hz-2, wall); set(hx+dx, cy+dy, hz+2, wall) end
+		end
+		-- Chimney (stone bricks going up from corner)
+		for dy = 1, 6 do set(hx+2, cy+dy, hz-2, c_stonebrick) end
+		set(hx+2, cy+6, hz-2, c_cobble)  -- chimney top
+		-- Roof
+		fill(hx-3, cy+4, hz-3, hx+3, cy+4, hz+3, c_oak_wood)
+		-- Smoker interior: furnace surrogate (cobble), meat hook (fence)
+		set(hx-1, cy+1, hz-1, c_cobble)
+		set(hx-1, cy+2, hz-1, c_cobble)
+		set(hx+1, cy+1, hz-1, c_fence)
+		-- Door + window
+		doorway(hx, cy, hz+2)
 		set(hx-2, cy+2, hz, c_glass)
-		set(hx+2, cy+2, hz, c_glass)
-		set(hx, cy+2, hz-2, c_glass)
-		-- doorway (facing center)
-		set(hx, cy+1, hz+2, AIR)
-		set(hx, cy+2, hz+2, AIR)
-		-- roof with overhang
-		fill(hx-3, cy+4, hz-3, hx+3, cy+4, hz+3, roof)
-		set(hx-3, cy+4, hz-3, AIR)
-		set(hx+3, cy+4, hz-3, AIR)
-		set(hx-3, cy+4, hz+3, AIR)
-		set(hx+3, cy+4, hz+3, AIR)
-		-- interior decor
-		set(hx-1, cy+1, hz-1, decor)
 		set(hx, cy+3, hz, c_torch)
 	end
 
-	-- A small crop farm: farmland rows with wheat/carrots, water channel.
-	local function farm(fx, fz, crop)
-		local w = 5
-		-- border + farmland
-		fill(fx-w, cy, fz-w, fx+w, cy, fz+w, c_grass_path)
-		for row = -w+1, w-1, 2 do
-			for col = -w+1, w-1 do
-				set(fx+col, cy, fz+row, c_farmland)
-				set(fx+col, cy+1, fz+row, crop)
-			end
-			-- water channel between rows
-			for col = -w+1, w-1 do
-				set(fx+col, cy, fz+row+1, c_water)
-			end
-		end
-		-- fence around the farm
-		for i = -w, w do
-			set(fx+i, cy+1, fz-w, c_oak_fence)
-			set(fx+i, cy+1, fz+w, c_oak_fence)
-			set(fx-w, cy+1, fz+i, c_oak_fence)
-			set(fx+w, cy+1, fz+i, c_oak_fence)
-		end
-		-- hay bale decoration at one corner
-		set(fx+w-1, cy+1, fz+w-1, c_hay)
-	end
-
-	-- Lamp post helper
-	local function lamp_post(lx, lz)
-		for dy = 1, 3 do set(lx, cy+dy, lz, c_oak_fence) end
-		set(lx, cy+4, lz, c_lantern)
-	end
-
-	-- === Layout ===
-	-- Houses scattered around the center (6 positions, varied styles)
-	local houses = {
-		{dx=-14, dz=-8, v=1}, {dx=-14, dz=8, v=2},
-		{dx=14,  dz=-8, v=2}, {dx=14,  dz=8, v=3},
-		{dx=0,   dz=-16, v=1}, {dx=-8, dz=14, v=3},
+	-- Place buildings around the center with clear spacing.
+	-- Positions are carefully chosen to NOT overlap with farms or each other.
+	-- Building footprints are ~4-6 blocks wide, positions are 14+ blocks apart.
+	local buildings = {
+		{dx=-16, dz=-12, type="hut"},
+		{dx=-16, dz= 10, type="medium"},
+		{dx=  0, dz=-18, type="l_house"},
+		{dx= 16, dz=-10, type="butchery"},
+		{dx= 16, dz= 12, type="medium"},
+		{dx= -4, dz= 16, type="hut"},
 	}
-	for _, h in ipairs(houses) do
-		house(cx + h.dx, cz + h.dz, h.v)
+	for _, b in ipairs(buildings) do
+		local bx, bz = cx + b.dx, cz + b.dz
+		if b.type == "hut"       then hut(bx, bz)
+		elseif b.type == "medium" then medium_house(bx, bz)
+		elseif b.type == "l_house" then l_house(bx, bz)
+		elseif b.type == "butchery" then butchery(bx, bz)
+		end
 	end
 
 	-- Meeting point: bell on a cobble pillar in the center
@@ -948,8 +1004,8 @@ local function place_village(vm, area, data, cx, cy, cz, seed)
 	set(cx, cy+2, cz, c_cobble)
 	set(cx, cy+3, cz, c_bell ~= core.CONTENT_IGNORE and c_bell or c_lantern)
 
-	-- Central well (to the side of the bell)
-	local wx, wz = cx + 5, cz
+	-- Central well (offset to avoid overlapping the meeting point)
+	local wx, wz = cx + 6, cz + 6
 	fill(wx-1, cy, wz-1, wx+1, cy, wz+1, c_cobble)
 	set(wx, cy+1, wz, c_water)
 	for dy = 1, 4 do
@@ -963,16 +1019,40 @@ local function place_village(vm, area, data, cx, cy, cz, seed)
 	end
 	end
 
-	-- Two crop farms (wheat + carrots)
-	farm(cx - 10, cz - 14, c_wheat ~= core.CONTENT_IGNORE and c_wheat or c_grass)
-	farm(cx + 12, cz + 12, c_carrot ~= core.CONTENT_IGNORE and c_carrot or c_grass)
+	-- One farm, placed far from buildings (offset corner)
+	farm_pos_x = cx - 14
+	farm_pos_z = cz + 16
+	local fw = 4
+	fill(farm_pos_x-fw, cy, farm_pos_z-fw, farm_pos_x+fw, cy, farm_pos_z+fw, c_grass_path)
+	for row = -fw+1, fw-1, 2 do
+		for col = -fw+1, fw-1 do
+			set(farm_pos_x+col, cy, farm_pos_z+row, c_farmland)
+			set(farm_pos_x+col, cy+1, farm_pos_z+row,
+				c_wheat ~= core.CONTENT_IGNORE and c_wheat or c_grass)
+		end
+		for col = -fw+1, fw-1 do
+			set(farm_pos_x+col, cy, farm_pos_z+row+1, c_water)
+		end
+	end
+	for i = -fw, fw do
+		set(farm_pos_x+i, cy+1, farm_pos_z-fw, c_oak_fence)
+		set(farm_pos_x+i, cy+1, farm_pos_z+fw, c_oak_fence)
+		set(farm_pos_x-fw, cy+1, farm_pos_z+i, c_oak_fence)
+		set(farm_pos_x+fw, cy+1, farm_pos_z+i, c_oak_fence)
+	end
 
-	-- Paths: L-shaped from each house to the center
-	for _, h in ipairs(houses) do
-		local px, pz = cx + h.dx, cz + h.dz
-		-- step toward center: first match the dominant axis
+	-- Paths: simple straight lines from buildings to center
+	for _, b in ipairs(buildings) do
+		local px, pz = cx + b.dx, cz + b.dz
+		-- Walk to center along the dominant axis first
 		while px ~= cx or pz ~= cz do
-			set(px, cy, pz, c_grass_path)
+			-- Only place path on grass/dirt (don't overwrite building floors)
+			local cid = data[area:index(px, cy, pz)]
+			local n = safe_name(cid)
+			if n and (n:match("grass") or n:match("dirt") or n:match("podzol")
+					or n:match("coarse")) then
+				set(px, cy, pz, c_grass_path)
+			end
 			if math.abs(px - cx) > math.abs(pz - cz) then
 				px = px + (cx > px and 1 or -1)
 			elseif pz ~= cz then
@@ -983,9 +1063,10 @@ local function place_village(vm, area, data, cx, cy, cz, seed)
 		end
 	end
 
-	-- Lamp posts at path corners
-	for _, lp in ipairs({{-7,-3},{7,3},{-3,7},{3,-7}}) do
-		lamp_post(cx + lp[1], cz + lp[2])
+	-- Lamp posts at path intersections
+	for _, lp in ipairs({{-8,-4},{8,4},{-4,8},{4,-8}}) do
+		for dy = 1, 3 do set(cx+lp[1], cy+dy, cz+lp[2], c_oak_fence) end
+		set(cx+lp[1], cy+4, cz+lp[2], c_lantern)
 	end
 end
 

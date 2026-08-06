@@ -87,30 +87,37 @@ end
 -- Register a blueprint by name. Pre-resolves the palette to content IDs
 -- so placement doesn't do string lookups in the hot path.
 function blueprints.register(name, def)
-	-- Deep-ish copy the def so the caller's table isn't mutated
 	local bp = {
 		palette = resolve_palette(def.palette),
 		layers = {},
 	}
-	-- Precompute dimensions from the first layer's rows
-	for _, layer in ipairs(def.layers) do
-		bp.layers[#bp.layers + 1] = {
-			y = layer.y,
-			rows = layer.rows,  -- keep as strings (don't copy)
-		}
-	end
-	-- Compute footprint
+	-- First pass: find max row width across ALL layers (for padding)
 	local max_cols = 0
-	local max_rows = 0
-	for _, layer in ipairs(bp.layers) do
-		max_rows = math.max(max_rows, #layer.rows)
+	for _, layer in ipairs(def.layers) do
 		for _, row in ipairs(layer.rows) do
 			max_cols = math.max(max_cols, #row)
 		end
 	end
+	-- Second pass: copy layers, pad all rows to max_cols with "."
+	for _, layer in ipairs(def.layers) do
+		local padded = {}
+		for _, row in ipairs(layer.rows) do
+			-- Pad short rows with skip markers so every row is the same width
+			if #row < max_cols then
+				row = row .. string.rep(".", max_cols - #row)
+			end
+			padded[#padded + 1] = row
+		end
+		bp.layers[#bp.layers + 1] = {
+			y = layer.y,
+			rows = padded,
+		}
+	end
 	bp.width = max_cols
-	bp.depth = max_rows
-	bp.height = #bp.layers
+	bp.depth = 0
+	for _, layer in ipairs(bp.layers) do
+		bp.depth = math.max(bp.depth, #layer.rows)
+	end
 	registry[name] = bp
 	return bp
 end
@@ -148,21 +155,22 @@ local function rotate_rows(rows, degrees)
 end
 
 -- Rotate a facedir param2 value by the same rotation as the blueprint.
--- facedir cycles 0→1→2→3 for 90° CW rotations.
+-- Luanti facedir: 0=north(-Z), 1=east(+X), 2=south(+Z), 3=west(-X).
+-- A 90° CW world rotation maps: north→east→south→west→north, i.e.
+-- 0→1→2→3→0.
 local function rotate_facedir(p2, rotation)
 	if rotation == 0 then return p2 end
+	local steps = math.floor(rotation / 90)
 	if p2 >= 20 then
-		-- Upside-down stair: rotate the base dir, keep the +20 flag
-		return 20 + ((p2 - 20 + rotation // 90) % 4)
+		return 20 + ((p2 - 20 + steps) % 4)
 	end
-	return (p2 + rotation // 90) % 4
+	return (p2 + steps) % 4
 end
 
 -- Place a blueprint at (x, ground_y, z). Centered on (x, z).
 -- `bp` can be a name (string) or a blueprint table.
 -- `rotation` (optional): 0, 90, 180, 270.
 -- Writes both content IDs (data) and param2 (param2_data).
--- If param2_data is nil, only content IDs are set (param2 stays 0).
 function blueprints.place(vm, area, data, x, ground_y, z, bp, rotation, param2_data)
 	rotation = rotation or 0
 	if type(bp) == "string" then
@@ -171,28 +179,26 @@ function blueprints.place(vm, area, data, x, ground_y, z, bp, rotation, param2_d
 	if not bp then return end
 
 	local palette = bp.palette
-	local half_w = math.floor(bp.width / 2)
-	local half_d = math.floor(bp.depth / 2)
 
 	for _, layer in ipairs(bp.layers) do
 		local ly = ground_y + layer.y
 		local rows = rotation ~= 0 and rotate_rows(layer.rows, rotation)
 			or layer.rows
 
+		-- Compute the ACTUAL dimensions of the (possibly rotated) grid.
+		-- All rows are pre-padded to equal length at registration time.
+		local nrows = #rows
+		local ncols = #rows[1]
+		local half_w = math.floor(ncols / 2)
+		local half_d = math.floor(nrows / 2)
+
 		for rz, row in ipairs(rows) do
 			local world_z = z - half_d + (rz - 1)
-			if rotation % 180 ~= 0 then
-				world_z = z - math.floor(#rows / 2) + (rz - 1)
-			end
-			local row_len = #row
-			for rx = 1, row_len do
+			for rx = 1, #row do
 				local char = row:sub(rx, rx)
 				local entry = palette[char]
 				if entry ~= nil then
 					local world_x = x - half_w + (rx - 1)
-					if rotation % 180 ~= 0 then
-						world_x = x - math.floor(row_len / 2) + (rx - 1)
-					end
 					if area:containsp({x=world_x, y=ly, z=world_z}) then
 						local idx = area:index(world_x, ly, world_z)
 						data[idx] = entry.cid

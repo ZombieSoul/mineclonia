@@ -21,11 +21,16 @@ local VILLAGE = {
 	C = "mcl_core:cobble",          -- cobble walls
 	P = "mcl_trees:wood_oak",       -- planks (floor/filler)
 	S = "mcl_stairs:stair_oak",     -- oak stairs (generic, p2=0)
-	-- Directional stairs for roofs (facedir = which way the step ascends)
-	[">"] = {name="mcl_stairs:stair_oak", p2=0},  -- faces east (+X)
-	["<"] = {name="mcl_stairs:stair_oak", p2=1},  -- faces west (-X)
-	["^"] = {name="mcl_stairs:stair_oak", p2=2},  -- faces north (-Z)
-	["v"] = {name="mcl_stairs:stair_oak", p2=3},  -- faces south (+Z)
+	-- Directional stairs for roofs (facedir = direction the step ascends).
+	-- Luanti facedir: 0=north(-Z), 1=east(+X), 2=south(+Z), 3=west(-X).
+	-- "^" on the north edge of a roof should ascend SOUTH (toward center) = p2=2
+	-- "v" on the south edge should ascend NORTH (toward center) = p2=0
+	-- "<" on the west edge should ascend EAST (toward center) = p2=1
+	-- ">" on the east edge should ascend WEST (toward center) = p2=3
+	["^"] = {name="mcl_stairs:stair_oak", p2=2},  -- north edge, slopes up south
+	["v"] = {name="mcl_stairs:stair_oak", p2=0},  -- south edge, slopes up north
+	["<"] = {name="mcl_stairs:stair_oak", p2=1},  -- west edge, slopes up east
+	[">"] = {name="mcl_stairs:stair_oak", p2=3},  -- east edge, slopes up west
 	W = "mcl_panes:pane_natural",   -- glass pane windows
 	F = "mcl_fences:oak_fence",     -- fence (table leg, railing)
 	T = "mcl_torches:torch",         -- torch
@@ -68,6 +73,7 @@ blueprints.register("village/small_house_1", {
 			"<PPPPP>",
 			".vvvvv.",
 		}},
+	})
 		-- Y=3: upper walls + windows
 		{y=3, rows={
 			"LCWCWCL",

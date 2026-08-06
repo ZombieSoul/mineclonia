@@ -952,10 +952,12 @@ if mcl_mobspawners and mcl_mobspawners.setup_spawner then
 	})
 end
 
--- Spawn villagers near villages. The mapgen places grass_path blocks
--- as village roads. When a grass_path block loads near cobble (village
--- well/houses), spawn 1-2 villagers if there aren't too many nearby.
-if mcl_mobs and mcl_mobs.spawn then
+-- Villager spawning is DISABLED. The villager mob AI calls mcl_villages.get_poi
+-- which doesn't exist in our setup (we bypassed mineclonia's village system).
+-- Spawning villagers causes a crash when they try to find job sites. Enable
+-- only after the get_poi stub is properly implemented.
+-- if mcl_mobs and mcl_mobs.spawn then
+if false then
 	local villager_cap = 8  -- max villagers per village area
 	minetest.register_abm({
 		label = "Spawn villagers near villages",

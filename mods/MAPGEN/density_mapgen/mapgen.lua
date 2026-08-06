@@ -4,6 +4,13 @@
 -- features fire (deterministic, position-seeded); this callback decides
 -- WHAT to place based on the biome at each hit position.
 
+-- Load the blueprint system and prefab definitions. These must load
+-- before any structure placement code below uses them.
+local modpath = core.get_modpath(core.get_current_modname())
+dofile(modpath .. "/blueprint.lua")
+dofile(modpath .. "/prefabs.lua")
+local blueprints = _G.blueprints
+
 -- Schematic paths relative to mcl_core's mod directory. The .mts files
 -- encode node names internally, so place_schematic_on_vmanip resolves
 -- them at load time — no need to pass node names separately.
@@ -185,8 +192,8 @@ local c_oak_fence = core.get_content_id("mcl_fences:oak_fence")
 -- Village building materials
 local c_oak_log = core.get_content_id("mcl_trees:tree_oak")
 local c_stair_oak = core.get_content_id("mcl_stairs:stair_oak")
-local c_glass_pane = core.get_content_id("mcl_panes:glass_natural")
-local c_cobble_wall = core.get_content_id("mcl_walls:cobble_wall")
+local c_glass_pane = core.get_content_id("mcl_panes:pane_natural")
+local c_cobble_wall = core.get_content_id("mcl_walls:cobble")
 local c_furnace = core.get_content_id("mcl_furnaces:furnace")
 local c_smoker = core.get_content_id("mcl_smoker:smoker")
 local c_grindstone = core.get_content_id("mcl_grindstone:grindstone")
@@ -869,281 +876,39 @@ end
 -- Minecraft villages cluster 4-8 buildings around a meeting point (bell).
 -- Each house has a different style (small hut, large house, butchery, etc).
 -- Paths radiate from the center. A crop farm patches wheat/carrots.
+-- Uses the blueprint system for all building definitions.
 -- ============================================================================
 local function place_village(vm, area, data, cx, cy, cz, seed)
 	local set = make_set(area, data)
 	local fill = make_fill(area, data)
 	local pr = PseudoRandom((seed or 0) % 1000000)
-	local AIR = core.CONTENT_AIR
-	local LOG = c_oak_log      -- oak log corner posts (universal in MC villages)
-	local COB = c_cobble       -- cobblestone walls
-	local PLANK = c_oak_planks -- oak plank floor/filler
-	local STAIR = c_stair_oak  -- oak stairs for roofs
-	local PANE = c_glass_pane  -- glass pane windows
-	local GP = c_glass_pane ~= core.CONTENT_IGNORE and c_glass_pane or c_glass
 
-	-- Helper: 2-high doorway
-	local function door(wx, wy, wz)
-		set(wx, wy,   wz, AIR)
-		set(wx, wy+1, wz, AIR)
-	end
-
-	-- Helper: log corner posts at the 4 corners of a building
-	local function corner_posts(x1, z1, x2, z2, y1, y2)
-		for dy = y1, y2 do
-			set(x1, cy+dy, z1, LOG)
-			set(x2, cy+dy, z1, LOG)
-			set(x1, cy+dy, z2, LOG)
-			set(x2, cy+dy, z2, LOG)
-		end
-	end
-
-	-- Helper: gable roof using stairs (sloped sides, flat top)
-	-- Spans from (x1,z1) to (x2,z2), starting at roof_y.
-	-- The gable runs along the X axis (peaks along X).
-	local function gable_roof_x(x1, z1, x2, z2, roof_y)
-		local half = math.floor((z2 - z1) / 2)
-		for level = 0, half do
-			local z_lo = z1 + level
-			local z_hi = z2 - level
-			for x = x1 - 1, x2 + 1 do
-				if level < half then
-					set(x, roof_y + level, z_lo, STAIR)
-					set(x, roof_y + level, z_hi, STAIR)
-				else
-					-- Peak: solid planks
-					set(x, roof_y + level, z_lo, PLANK)
-				end
-			end
-		end
-	end
-
-	-- Helper: pyramid roof (stepped, narrowing to a point)
-	local function pyramid_roof(x1, z1, x2, z2, roof_y)
-		local half_x = math.floor((x2 - x1) / 2)
-		local half_z = math.floor((z2 - z1) / 2)
-		local levels = math.max(half_x, half_z)
-		for level = 0, levels do
-			local mx1 = x1 - 1 + level
-			local mx2 = x2 + 1 - level
-			local mz1 = z1 - 1 + level
-			local mz2 = z2 + 1 - level
-			if mx1 <= mx2 and mz1 <= mz2 then
-				-- Ring of stairs at this level
-				for x = mx1, mx2 do
-					set(x, roof_y + level, mz1, STAIR)
-					set(x, roof_y + level, mz2, STAIR)
-				end
-				for z = mz1+1, mz2-1 do
-					set(mx1, roof_y + level, z, STAIR)
-					set(mx2, roof_y + level, z, STAIR)
-				end
-				-- Fill interior with planks
-				if mx1 < mx2 and mz1 < mz2 then
-					fill(mx1+1, roof_y+level, mz1+1, mx2-1, roof_y+level, mz2-1, PLANK)
-				end
-			end
-		end
-	end
-
-	-- === Building type 1: Small House (5×5, log corners + cobble, pyramid roof) ===
-	local function small_house(hx, hz)
-		local r = 2  -- half-width
-		-- Floor
-		fill(hx-r, cy, hz-r, hx+r, cy, hz+r, PLANK)
-		-- Clear interior
-		fill(hx-r, cy+1, hz-r, hx+r, cy+3, hz+r, AIR)
-		-- Walls (cobble between log corners)
-		for dy = 1, 3 do
-			for dz = -r, r do
-				set(hx-r, cy+dy, hz+dz, COB)
-				set(hx+r, cy+dy, hz+dz, COB)
-			end
-			for dx = -r+1, r-1 do
-				set(hx+dx, cy+dy, hz-r, COB)
-				set(hx+dx, cy+dy, hz+r, COB)
-			end
-		end
-		-- Log corners
-		corner_posts(hx-r, hz-r, hx+r, hz+r, 1, 4)
-		-- Door + windows
-		door(hx, cy, hz+r)
-		set(hx-r, cy+2, hz, GP)
-		set(hx+r, cy+2, hz, GP)
-		-- Pyramid roof
-		pyramid_roof(hx-r, hz-r, hx+r, hz+r, cy+4)
-		-- Interior: bed
-		set(hx-1, cy+1, hz-1, c_bed_white ~= core.CONTENT_IGNORE and c_bed_white or PLANK)
-		set(hx, cy+3, hz, c_torch)
-	end
-
-	-- === Building type 2: Medium House (7×5, planks, gable roof, 2 beds) ===
-	local function medium_house(hx, hz)
-		local hw, hd = 3, 2
-		fill(hx-hw, cy, hz-hd, hx+hw, cy, hz+hd, PLANK)
-		fill(hx-hw, cy+1, hz-hd, hx+hw, cy+4, hz+hd, AIR)
-		-- Walls: cobble lower, planks upper
-		for dy = 1, 4 do
-			local wall = dy <= 2 and COB or PLANK
-			for dz = -hd, hd do
-				set(hx-hw, cy+dy, hz+dz, wall)
-				set(hx+hw, cy+dy, hz+dz, wall)
-			end
-			for dx = -hw+1, hw-1 do
-				set(hx+dx, cy+dy, hz-hd, wall)
-				set(hx+dx, cy+dy, hz+hd, wall)
-			end
-		end
-		corner_posts(hx-hw, hz-hd, hx+hw, hz+hd, 1, 5)
-		-- Door + windows
-		door(hx, cy, hz+hd)
-		set(hx-hw, cy+2, hz, GP)
-		set(hx+hw, cy+2, hz, GP)
-		set(hx-hw, cy+3, hz-1, GP)
-		-- Gable roof along X axis
-		gable_roof_x(hx-hw, hz-hd, hx+hw, hz+hd, cy+5)
-		-- Interior: 2 beds, table
-		set(hx-2, cy+1, hz-1, c_bed_white ~= core.CONTENT_IGNORE and c_bed_white or PLANK)
-		set(hx+2, cy+1, hz-1, c_bed_white ~= core.CONTENT_IGNORE and c_bed_white or PLANK)
-		set(hx, cy+1, hz, c_oak_fence)  -- table leg
-		set(hx, cy+2, hz, c_oak_planks) -- table top
-		set(hx, cy+4, hz, c_torch)
-		-- Chimney
-		for dy = 1, 6 do set(hx+hw, cy+dy, hz-hd, COB) end
-	end
-
-	-- === Building type 3: Butcher Shop (6×4, smoker, fenced yard) ===
-	local function butcher_shop(hx, hz)
-		local hw, hd = 3, 2
-		fill(hx-hw, cy, hz-hd, hx+hw, cy, hz+hd, PLANK)
-		fill(hx-hw, cy+1, hz-hd, hx+hw, cy+3, hz+hd, AIR)
-		for dy = 1, 3 do
-			for dz = -hd, hd do set(hx-hw, cy+dy, hz+dz, COB); set(hx+hw, cy+dy, hz+dz, COB) end
-			for dx = -hw+1, hw-1 do set(hx+dx, cy+dy, hz-hd, COB); set(hx+dx, cy+dy, hz+hd, COB) end
-		end
-		corner_posts(hx-hw, hz-hd, hx+hw, hz+hd, 1, 4)
-		-- Gable roof
-		gable_roof_x(hx-hw, hz-hd, hx+hw, hz+hd, cy+4)
-		-- Chimney with cobble wall cap
-		for dy = 1, 5 do set(hx, cy+dy, hz-hd, COB) end
-		set(hx, cy+5, hz-hd, c_cobble_wall ~= core.CONTENT_IGNORE and c_cobble_wall or COB)
-		-- Door + window
-		door(hx, cy, hz+hd)
-		set(hx-hw, cy+2, hz, GP)
-		-- Interior: smoker + counter
-		set(hx-1, cy+1, hz-1, c_smoker ~= core.CONTENT_IGNORE and c_smoker or c_furnace)
-		set(hx+1, cy+1, hz, c_smooth_stone ~= core.CONTENT_IGNORE and c_smooth_stone or COB)
-		-- Fenced yard in front with hay bales
-		for dz = hd+1, hd+3 do
-			for dx = -hw, hw do
-				set(hx+dx, cy, hz+dz, c_grass_path)
-			end
-		end
-		for dz = hd+1, hd+3 do
-			set(hx-hw, cy+1, hz+dz, c_oak_fence)
-			set(hx+hw, cy+1, hz+dz, c_oak_fence)
-		end
-		set(hx-hw+1, cy+1, hz+hd+2, c_hay)
-		set(hx+hw-1, cy+1, hz+hd+2, c_hay)
-	end
-
-	-- === Building type 4: Library (7×5, 2 floors, bookshelves, lectern) ===
-	local function library(hx, hz)
-		local hw, hd = 3, 2
-		fill(hx-hw, cy, hz-hd, hx+hw, cy, hz+hd, PLANK)
-		fill(hx-hw, cy+1, hz-hd, hx+hw, cy+6, hz+hd, AIR)
-		-- 2-floor walls: cobble ground, planks upper
-		for dy = 1, 6 do
-			local wall = dy <= 3 and COB or PLANK
-			for dz = -hd, hd do set(hx-hw, cy+dy, hz+dz, wall); set(hx+hw, cy+dy, hz+dz, wall) end
-			for dx = -hw+1, hw-1 do set(hx+dx, cy+dy, hz-hd, wall); set(hx+dx, cy+dy, hz+hd, wall) end
-		end
-		corner_posts(hx-hw, hz-hd, hx+hw, hz+hd, 1, 7)
-		-- Second floor
-		fill(hx-hw+1, cy+4, hz-hd+1, hx+hw-1, cy+4, hz+hd-1, PLANK)
-		-- Gable roof
-		gable_roof_x(hx-hw, hz-hd, hx+hw, hz+hd, cy+7)
-		-- Door + windows (both floors)
-		door(hx, cy, hz+hd)
-		set(hx-hw, cy+2, hz, GP)
-		set(hx+hw, cy+5, hz, GP)
-		-- Interior: bookshelves along walls, lecterns on ground floor
-		for dz = -hd+1, hd-1 do
-			set(hx-hw+1, cy+1, hz+dz, c_bookshelf)
-			set(hx-hw+1, cy+2, hz+dz, c_bookshelf)
-		end
-		set(hx, cy+1, hz-1, c_lectern ~= core.CONTENT_IGNORE and c_lectern or c_bookshelf)
-		-- Upper floor: more bookshelves + chest
-		set(hx+hw-1, cy+5, hz, c_bookshelf)
-		set(hx+hw-1, cy+6, hz, c_bookshelf)
-		set(hx, cy+5, hz, c_chest)
-		-- Balcony railing on upper floor
-		for dx = -hw+1, hw-1 do set(hx+dx, cy+5, hz+hd, c_oak_fence) end
-	end
-
-	-- === Building type 5: Weaponsmith (5×3, forge, furnaces, grindstone) ===
-	local function weaponsmith(hx, hz)
-		local hw, hd = 2, 1
-		fill(hx-hw, cy, hz-hd, hx+hw, cy, hz+hd, COB)
-		fill(hx-hw, cy+1, hz-hd, hx+hw, cy+3, hz+hd, AIR)
-		for dy = 1, 3 do
-			for dz = -hd, hd do set(hx-hw, cy+dy, hz+dz, COB); set(hx+hw, cy+dy, hz+dz, COB) end
-			for dx = -hw+1, hw-1 do set(hx+dx, cy+dy, hz-hd, COB); set(hx+dx, cy+dy, hz+hd, COB) end
-		end
-		corner_posts(hx-hw, hz-hd, hx+hw, hz+hd, 1, 4)
-		-- Gable roof along X
-		gable_roof_x(hx-hw, hz-hd, hx+hw, hz+hd, cy+4)
-		-- Chimney
-		for dy = 1, 5 do set(hx+hw, cy+dy, hz, COB) end
-		set(hx+hw, cy+5, hz, c_cobble_wall ~= core.CONTENT_IGNORE and c_cobble_wall or COB)
-		-- Door + window
-		door(hx, cy, hz+hd)
-		set(hx-hw, cy+2, hz, GP)
-		-- Interior: 2 furnaces, grindstone, chest
-		set(hx-1, cy+1, hz-hd, c_furnace ~= core.CONTENT_IGNORE and c_furnace or COB)
-		set(hx+1, cy+1, hz-hd, c_furnace ~= core.CONTENT_IGNORE and c_furnace or COB)
-		set(hx, cy+1, hz, c_grindstone ~= core.CONTENT_IGNORE and c_grindstone or COB)
-		set(hx-1, cy+1, hz+1, c_chest)
-		-- Lava forge (small, contained by cobble)
-		set(hx, cy+1, hz-hd+1, c_lava)
-	end
-
-	-- === Place buildings with generous spacing ===
+	-- Building layout: each building placed from a blueprint with
+	-- random rotation for variety.
 	local buildings = {
-		{dx=-16, dz=-12, fn=small_house},
-		{dx=-14, dz= 10, fn=medium_house},
-		{dx=  2, dz=-16, fn=butcher_shop},
-		{dx= 16, dz=-10, fn=weaponsmith},
-		{dx= 14, dz= 12, fn=medium_house},
-		{dx= -2, dz= 16, fn=library},
-		{dx= -16, dz=  0, fn=small_house},
+		{dx=-16, dz=-12, name="village/small_house_1"},
+		{dx=-14, dz= 10, name="village/medium_house"},
+		{dx=  2, dz=-16, name="village/butcher_shop"},
+		{dx= 16, dz=-10, name="village/weaponsmith"},
+		{dx= 14, dz= 12, name="village/medium_house"},
+		{dx= -2, dz= 16, name="village/library"},
+		{dx= -16, dz=  0, name="village/small_house_2"},
 	}
 	for _, b in ipairs(buildings) do
-		b.fn(cx + b.dx, cz + b.dz)
+		local rot = ({0, 90, 180, 270})[pr:next(1, 4)]
+		blueprints.place(vm, area, data, cx + b.dx, cy, cz + b.dz, b.name, rot)
 	end
 
-	-- === Meeting point ===
+	-- Meeting point: bell on cobble pillar
 	fill(cx-2, cy, cz-2, cx+2, cy, cz+2, c_grass_path)
 	set(cx, cy+1, cz, c_cobble)
 	set(cx, cy+2, cz, c_cobble)
 	set(cx, cy+3, cz, c_bell ~= core.CONTENT_IGNORE and c_bell or c_lantern)
 
-	-- === Well ===
-	local wx, wz = cx + 8, cz - 4
-	fill(wx-1, cy, wz-1, wx+1, cy, wz+1, COB)
-	set(wx, cy+1, wz, c_water)
-	for dy = 1, 4 do
-		for _, off in ipairs({{-1,-1},{-1,1},{1,-1},{1,1}}) do
-			set(wx+off[1], cy+dy, wz+off[2], COB)
-		end
-	end
-	for dz = -1, 1 do
-	for dx = -1, 1 do
-		if not (dx==0 and dz==0) then set(wx+dx, cy+4, wz+dz, COB) end
-	end
-	end
+	-- Well (offset from center)
+	blueprints.place(vm, area, data, cx + 8, cy, cz - 4, "village/well")
 
-	-- === Farm (offset corner, away from buildings) ===
+	-- Farm (offset corner, away from buildings)
 	local fx, fz = cx - 14, cz + 16
 	local fw = 4
 	fill(fx-fw, cy, fz-fw, fx+fw, cy, fz+fw, c_grass_path)
@@ -1163,7 +928,7 @@ local function place_village(vm, area, data, cx, cy, cz, seed)
 		set(fx+fw, cy+1, fz+i, c_oak_fence)
 	end
 
-	-- === Paths (only on grass/dirt, L-shaped to center) ===
+	-- Paths: L-shaped from each building to center (grass/dirt only)
 	local function safe_name(cid)
 		if cid == core.CONTENT_IGNORE then return nil end
 		local ok, name = pcall(core.get_name_from_content_id, cid)
@@ -1188,10 +953,9 @@ local function place_village(vm, area, data, cx, cy, cz, seed)
 		end
 	end
 
-	-- === Lamp posts ===
+	-- Lamp posts at path intersections
 	for _, lp in ipairs({{-8,-4},{8,4},{-4,8},{4,-8}}) do
-		for dy = 1, 3 do set(cx+lp[1], cy+dy, cz+lp[2], c_oak_fence) end
-		set(cx+lp[1], cy+4, cz+lp[2], c_lantern)
+		blueprints.place(vm, area, data, cx + lp[1], cy, cz + lp[2], "village/lamp_post")
 	end
 end
 

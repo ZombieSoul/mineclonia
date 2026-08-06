@@ -45,25 +45,39 @@ local registry = {}
 local CONTENT_AIR = core.CONTENT_AIR
 local CONTENT_IGNORE = core.CONTENT_IGNORE
 
--- Resolve a palette (char → nodename) into (char → content_id).
--- "air" → CONTENT_AIR, nil/absent → CONTENT_IGNORE (skip marker).
--- Unknown node names → CONTENT_IGNORE (won't crash, just won't place).
+-- Resolve a palette (char → nodename or {name=, param2=}) into
+-- (char → {cid=content_id, param2=number}).
+-- Entries can be:
+--   "nodename"         — places node with param2=0
+--   {name="...", p2=N} — places node with param2=N (for stairs, beds, etc.)
+--   "air"              — CONTENT_AIR
+--   nil                — skip marker (don't touch existing blocks)
 local function resolve_palette(palette)
 	local resolved = {}
-	for char, nodename in pairs(palette) do
-		if nodename == nil then
+	for char, entry in pairs(palette) do
+		if entry == nil then
 			resolved[char] = nil  -- skip marker
-		elseif nodename == "air" then
-			resolved[char] = CONTENT_AIR
-		else
-			-- get_content_id throws on unknown nodes; catch and treat as skip
-			local ok, cid = pcall(core.get_content_id, nodename)
-			if not ok or cid == CONTENT_IGNORE then
-				core.log("warning", "[blueprint] unknown node '" .. tostring(nodename)
-					.. "' in palette, skipping")
-				resolved[char] = nil  -- treat as skip
+		elseif type(entry) == "string" then
+			if entry == "air" then
+				resolved[char] = {cid = CONTENT_AIR, p2 = 0}
 			else
-				resolved[char] = cid
+				local ok, cid = pcall(core.get_content_id, entry)
+				if not ok or cid == CONTENT_IGNORE then
+					core.log("warning", "[blueprint] unknown node '"
+						.. tostring(entry) .. "' in palette, skipping")
+					resolved[char] = nil
+				else
+					resolved[char] = {cid = cid, p2 = 0}
+				end
+			end
+		elseif type(entry) == "table" then
+			local ok, cid = pcall(core.get_content_id, entry.name)
+			if not ok or cid == CONTENT_IGNORE then
+				core.log("warning", "[blueprint] unknown node '"
+					.. tostring(entry.name) .. "' in palette, skipping")
+				resolved[char] = nil
+			else
+				resolved[char] = {cid = cid, p2 = entry.p2 or 0}
 			end
 		end
 	end
@@ -133,11 +147,23 @@ local function rotate_rows(rows, degrees)
 	return r
 end
 
+-- Rotate a facedir param2 value by the same rotation as the blueprint.
+-- facedir cycles 0→1→2→3 for 90° CW rotations.
+local function rotate_facedir(p2, rotation)
+	if rotation == 0 then return p2 end
+	if p2 >= 20 then
+		-- Upside-down stair: rotate the base dir, keep the +20 flag
+		return 20 + ((p2 - 20 + rotation // 90) % 4)
+	end
+	return (p2 + rotation // 90) % 4
+end
+
 -- Place a blueprint at (x, ground_y, z). Centered on (x, z).
 -- `bp` can be a name (string) or a blueprint table.
 -- `rotation` (optional): 0, 90, 180, 270.
--- `data` and `area` are the vmanip's data array and VoxelArea.
-function blueprints.place(vm, area, data, x, ground_y, z, bp, rotation)
+-- Writes both content IDs (data) and param2 (param2_data).
+-- If param2_data is nil, only content IDs are set (param2 stays 0).
+function blueprints.place(vm, area, data, x, ground_y, z, bp, rotation, param2_data)
 	rotation = rotation or 0
 	if type(bp) == "string" then
 		bp = registry[bp]
@@ -155,22 +181,24 @@ function blueprints.place(vm, area, data, x, ground_y, z, bp, rotation)
 
 		for rz, row in ipairs(rows) do
 			local world_z = z - half_d + (rz - 1)
-			-- Handle rotation swapping width/depth
 			if rotation % 180 ~= 0 then
 				world_z = z - math.floor(#rows / 2) + (rz - 1)
 			end
 			local row_len = #row
 			for rx = 1, row_len do
 				local char = row:sub(rx, rx)
-				local cid = palette[char]
-				if cid ~= nil then
+				local entry = palette[char]
+				if entry ~= nil then
 					local world_x = x - half_w + (rx - 1)
 					if rotation % 180 ~= 0 then
 						world_x = x - math.floor(row_len / 2) + (rx - 1)
 					end
-					local idx = area:index(world_x, ly, world_z)
 					if area:containsp({x=world_x, y=ly, z=world_z}) then
-						data[idx] = cid
+						local idx = area:index(world_x, ly, world_z)
+						data[idx] = entry.cid
+						if param2_data and entry.p2 ~= 0 then
+							param2_data[idx] = rotate_facedir(entry.p2, rotation)
+						end
 					end
 				end
 			end

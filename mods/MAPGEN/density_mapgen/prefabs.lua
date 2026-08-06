@@ -14,17 +14,23 @@ local blueprints = _G.blueprints
 ----------------------------------------------------------------------
 
 -- Plains village palette (oak + cobble, matching MC blueprints)
+-- Directional stairs use {name=, p2=} entries. facedir param2:
+--   0=east  1=west  2=north(-Z)  3=south(+Z)
 local VILLAGE = {
 	L = "mcl_trees:tree_oak",      -- log corners
 	C = "mcl_core:cobble",          -- cobble walls
 	P = "mcl_trees:wood_oak",       -- planks (floor/filler)
-	S = "mcl_stairs:stair_oak",     -- oak stairs (roof)
+	S = "mcl_stairs:stair_oak",     -- oak stairs (generic, p2=0)
+	-- Directional stairs for roofs (facedir = which way the step ascends)
+	[">"] = {name="mcl_stairs:stair_oak", p2=0},  -- faces east (+X)
+	["<"] = {name="mcl_stairs:stair_oak", p2=1},  -- faces west (-X)
+	["^"] = {name="mcl_stairs:stair_oak", p2=2},  -- faces north (-Z)
+	["v"] = {name="mcl_stairs:stair_oak", p2=3},  -- faces south (+Z)
 	W = "mcl_panes:pane_natural",   -- glass pane windows
 	F = "mcl_fences:oak_fence",     -- fence (table leg, railing)
 	T = "mcl_torches:torch",         -- torch
 	B = "mcl_beds:bed_white_bottom", -- bed (white)
 	H = "mcl_farming:hay_block",     -- hay bale
-	D = "mcl_core:dirt_with_grass",  -- dirt path placeholder (overwritten)
 	X = "mcl_chests:chest",          -- chest
 	G = "mcl_furnaces:furnace",      -- furnace
 	M = "mcl_smoker:smoker",         -- smoker
@@ -45,20 +51,22 @@ local VILLAGE = {
 
 -- Small House 1: 5×5 footprint, log corners + cobble, pyramid roof, 1 bed.
 -- Matches Plains Small House 1 blueprint.
+-- Roof uses directional stairs: ^ = north slope, v = south slope,
+-- < = west slope, > = east slope.
 blueprints.register("village/small_house_1", {
 	palette = VILLAGE,
 	layers = {
 		-- Y=6: roof peak
 		{y=6, rows={
-			"..SSS..",
+			"..PPP..",
 		}},
-		-- Y=5: roof ring
+		-- Y=5: roof ring (directional stairs facing outward)
 		{y=5, rows={
-			".SSSSS.",
-			"SSPPPSS",
-			"SSPPPSS",
-			"SSPPPSS",
-			".SSSSS.",
+			".^^^^^.",
+			"<PPPPP>",
+			"<PPPPP>",
+			"<PPPPP>",
+			".vvvvv.",
 		}},
 		-- Y=3: upper walls + windows
 		{y=3, rows={
@@ -102,13 +110,13 @@ blueprints.register("village/small_house_2", {
 		["."] = nil,
 	},
 	layers = {
-		{y=6, rows={"..SSS.."}},
+		{y=6, rows={"..PPP.."}},
 		{y=5, rows={
-			".SSSSS.",
-			"SSPPPSS",
-			"SSPPPSS",
-			"SSPPPSS",
-			".SSSSS.",
+			".^^^^^.",
+			"<PPPPP>",
+			"<PPPPP>",
+			"<PPPPP>",
+			".vvvvv.",
 		}},
 		{y=3, rows={
 			"LPWCWPL",
@@ -138,17 +146,17 @@ blueprints.register("village/small_house_2", {
 blueprints.register("village/medium_house", {
 	palette = VILLAGE,
 	layers = {
-		-- Y=6: roof peak
+		-- Y=6: gable roof peak
 		{y=6, rows={
-			"SSSSSSS",
-			"SSPPPSS",
-			"SSPPPSS",
+			"PPPPPPP",
+			"PPPPPPP",
+			"PPPPPPP",
 		}},
-		-- Y=5: roof slopes
+		-- Y=5: gable slopes (north face ^, south face v)
 		{y=5, rows={
-			"SSSSSSS",
-			"S.....S",
-			"SSSSSSS",
+			"^^^^^^^",
+			".......",
+			"vvvvvvv",
 		}},
 		-- Y=4: upper wall + chimney
 		{y=4, rows={
@@ -191,11 +199,11 @@ blueprints.register("village/butcher_shop", {
 		{y=5, rows={
 			"...Q...",
 		}},
-		-- Y=4: roof
+		-- Y=4: gable roof
 		{y=4, rows={
-			"SSSSSSS",
-			"S..C..S",  -- chimney through roof
-			"SSSSSSS",
+			"^^^^^^^",
+			"...C...",  -- chimney through roof
+			"vvvvvvv",
 		}},
 		-- Y=3: upper walls
 		{y=3, rows={
@@ -228,15 +236,15 @@ blueprints.register("village/butcher_shop", {
 blueprints.register("village/library", {
 	palette = VILLAGE,
 	layers = {
-		-- Y=7: roof peak
+		-- Y=7: gable peak
 		{y=7, rows={
-			"SSSSS",
+			"PPPPP",
 		}},
-		-- Y=6: roof
+		-- Y=6: gable slopes
 		{y=6, rows={
-			"SSSSS",
-			"SPPPS",
-			"SSSSS",
+			"^^^^^",
+			".....",
+			"vvvvv",
 		}},
 		-- Y=5: upper floor walls + window + railing
 		{y=5, rows={
@@ -285,11 +293,11 @@ blueprints.register("village/weaponsmith", {
 		{y=5, rows={
 			"...Q...",
 		}},
-		-- Y=4: roof
+		-- Y=4: gable roof
 		{y=4, rows={
-			"SSSSSSS",
-			"S..C..S",  -- chimney
-			"SSSSSSS",
+			"^^^^^^^",
+			"...C...",  -- chimney
+			"vvvvvvv",
 		}},
 		-- Y=3: upper walls
 		{y=3, rows={

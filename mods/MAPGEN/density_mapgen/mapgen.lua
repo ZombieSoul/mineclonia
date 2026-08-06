@@ -878,7 +878,7 @@ end
 -- Paths radiate from the center. A crop farm patches wheat/carrots.
 -- Uses the blueprint system for all building definitions.
 -- ============================================================================
-local function place_village(vm, area, data, cx, cy, cz, seed)
+local function place_village(vm, area, data, cx, cy, cz, seed, p2data)
 	local set = make_set(area, data)
 	local fill = make_fill(area, data)
 	local pr = PseudoRandom((seed or 0) % 1000000)
@@ -896,7 +896,7 @@ local function place_village(vm, area, data, cx, cy, cz, seed)
 	}
 	for _, b in ipairs(buildings) do
 		local rot = ({0, 90, 180, 270})[pr:next(1, 4)]
-		blueprints.place(vm, area, data, cx + b.dx, cy, cz + b.dz, b.name, rot)
+		blueprints.place(vm, area, data, cx + b.dx, cy, cz + b.dz, b.name, rot, p2data)
 	end
 
 	-- Meeting point: bell on cobble pillar
@@ -906,7 +906,7 @@ local function place_village(vm, area, data, cx, cy, cz, seed)
 	set(cx, cy+3, cz, c_bell ~= core.CONTENT_IGNORE and c_bell or c_lantern)
 
 	-- Well (offset from center)
-	blueprints.place(vm, area, data, cx + 8, cy, cz - 4, "village/well")
+	blueprints.place(vm, area, data, cx + 8, cy, cz - 4, "village/well", 0, p2data)
 
 	-- Farm (offset corner, away from buildings)
 	local fx, fz = cx - 14, cz + 16
@@ -955,7 +955,7 @@ local function place_village(vm, area, data, cx, cy, cz, seed)
 
 	-- Lamp posts at path intersections
 	for _, lp in ipairs({{-8,-4},{8,4},{-4,8},{4,-8}}) do
-		blueprints.place(vm, area, data, cx + lp[1], cy, cz + lp[2], "village/lamp_post")
+		blueprints.place(vm, area, data, cx + lp[1], cy, cz + lp[2], "village/lamp_post", 0, p2data)
 	end
 end
 
@@ -1688,7 +1688,9 @@ core.register_on_feature_placement(function(vm, hits)
 	local minp, maxp = vm:get_emerged_area()
 	local area = VoxelArea:new({MinEdge = minp, MaxEdge = maxp})
 	local data = vm:get_data()
+	local param2_data = vm:get_param2_data()
 	local modified = false
+	local p2_modified = false
 
 	-- Minimum tree spacing is now enforced in the C++ engine via
 	-- min_spacing=5 on the zone definition (deterministic grid check,
@@ -1797,7 +1799,8 @@ core.register_on_feature_placement(function(vm, hits)
 					and surf_cid ~= c_coarse_dirt then
 				goto next_hit
 			end
-			place_village(vm, area, data, hit.x, hit.y, hit.z, hit.seed)
+			place_village(vm, area, data, hit.x, hit.y, hit.z, hit.seed, param2_data)
+			p2_modified = true
 			modified = true
 
 		elseif hit.zone == "end_city" then
@@ -1893,6 +1896,9 @@ core.register_on_feature_placement(function(vm, hits)
 
 	if modified then
 		vm:set_data(data)
+	end
+	if p2_modified then
+		vm:set_param2_data(param2_data)
 	end
 end)
 

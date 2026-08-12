@@ -73,7 +73,6 @@ blueprints.register("village/small_house_1", {
 			"<PPPPP>",
 			".vvvvv.",
 		}},
-	})
 		-- Y=3: upper walls + windows
 		{y=3, rows={
 			"LCWCWCL",

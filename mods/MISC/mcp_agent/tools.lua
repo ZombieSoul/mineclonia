@@ -70,11 +70,23 @@ local function build_name_cache()
 end
 
 -- Encode an array of {r,g,b} pixels (row-major, top-to-bottom) as a PNG base64 string.
+-- Components are clamped to valid u8: a nil/non-number component (e.g. from an
+-- incomplete palette entry) defaults to 255 instead of crashing string.char.
+local function png_byte(v)
+	if type(v) ~= "number" then return 255 end
+	v = math.floor(v)
+	if v < 0 then return 0 end
+	if v > 255 then return 255 end
+	return v
+end
+
 local function rgba_table_to_png_b64(pixels, width, height)
 	local bytes = {}
 	for i = 1, #pixels do
 		local px = pixels[i]
-		bytes[#bytes + 1] = string.char(px[1], px[2], px[3], px[4] or 255)
+		bytes[#bytes + 1] = string.char(
+			png_byte(px[1]), png_byte(px[2]),
+			png_byte(px[3]), px[4] == nil and 255 or png_byte(px[4]))
 	end
 	local png = core.encode_png(width, height, table.concat(bytes), 6)
 	return base64(png)

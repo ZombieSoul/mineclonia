@@ -110,7 +110,7 @@ blueprints.register("village/small_house_2", {
 		S = "mcl_stairs:stair_oak",
 		W = "mcl_panes:pane_natural",
 		T = "mcl_torches:torch",
-		B = "mcl_core:hayblock",  -- yellow bed surrogate (hay = yellow tint)
+		B = "mcl_farming:hay_block",  -- yellow bed surrogate (hay = yellow tint)
 		[" "] = "air",
 		["."] = nil,
 	},

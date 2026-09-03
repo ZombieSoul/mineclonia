@@ -1815,12 +1815,14 @@ core.register_on_feature_placement(function(vm, hits)
 		elseif hit.zone == "end_spike" then
 			-- End spikes are a one-shot global feature: 10 fixed obsidian
 			-- pillars around (0,0) on the main end island. Only place from
-			-- the chunk that contains the origin; the radial ring is fixed.
+			-- the chunk that contains the origin; the anchor column is just
+			-- the trigger — the ring MUST center on world origin, otherwise
+			-- an island-edge anchor drops the pillars off the island.
 			local dist = math.sqrt(hit.x * hit.x + hit.z * hit.z)
 			if dist > 48 then goto next_hit end  -- not the main-island chunk
 			local surf_idx = area:index(hit.x, hit.y, hit.z)
 			if data[surf_idx] ~= c_end_stone then goto next_hit end
-			place_end_spike(vm, area, data, hit.x, hit.y, hit.z)
+			place_end_spike(vm, area, data, 0, hit.y, 0)
 			modified = true
 
 		elseif hit.zone == "end_gateway" then

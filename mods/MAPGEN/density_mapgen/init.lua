@@ -462,11 +462,15 @@ minetest.register_dimension("overworld", {
 	},
 })
 
--- Nether: enclosed dark terrain
+-- Nether: enclosed dark terrain.
+-- water_level = none: the old value (31) flooded the nether's lower 31 blocks
+-- with WATER (drowning deaths on spawn). The MC lava sea needs a per-dimension
+-- lava_level setting in the engine — future polish (see B4 in
+-- docs/PROJECT_DIRECTION.md).
 minetest.register_dimension("nether", {
 	mapgen = "density",
 	settings = {
-		water_level = 31,
+		water_level = -31001,
 	},
 	fill_node = "mcl_nether:netherrack",
 	ambient_light = 4,

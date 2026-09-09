@@ -112,9 +112,10 @@ reg_biome("mushroom", {
 -- Deep stone biome (underground)
 reg_biome("deep_stone", {
 	node_top = "mcl_core:stone", node_filler = "mcl_core:stone",
-	node_stone = "mcl_core:deepslate",
+	node_stone = "mcl_deepslate:deepslate",
 	points = { temperature = 0.0, humidity = 0.0 },
 	surface_depth = { min = 8 },
+	y_max = 0,  -- overworld deep underground only; prevents leakage into nether
 })
 
 -- Nether biomes
@@ -126,7 +127,7 @@ reg_biome("nether_wastes", {
 })
 reg_biome("soul_sand_valley", {
 	dimension = "nether",
-	node_top = "mcl_nether:soul_sand", node_filler = "mcl_nether:soul_soil",
+	node_top = "mcl_nether:soul_sand", node_filler = "mcl_blackstone:soul_soil",
 	node_stone = "mcl_nether:netherrack",
 	points = { temperature = 0.0, humidity = -0.5 },
 })
@@ -884,14 +885,14 @@ local loot_items = {
 	{ item = "mcl_core:gold_ingot", weight = 15, min = 1, max = 3 },
 	{ item = "mcl_core:diamond",    weight = 5, min = 1, max = 2 },
 	{ item = "mcl_core:coal_lump",  weight = 30, min = 3, max = 8 },
-	{ item = "mcl_core:bone",       weight = 20, min = 2, max = 6 },
+	{ item = "mcl_mobitems:bone",       weight = 20, min = 2, max = 6 },
 	{ item = "mcl_core:stick",      weight = 15, min = 1, max = 4 },
-	{ item = "mcl_core:string",     weight = 15, min = 1, max = 3 },
-	{ item = "mcl_core:gunpowder",  weight = 10, min = 1, max = 3 },
+	{ item = "mcl_mobitems:string",     weight = 15, min = 1, max = 3 },
+	{ item = "mcl_mobitems:gunpowder",  weight = 10, min = 1, max = 3 },
 	{ item = "mcl_tools:pick_iron", weight = 8, min = 1, max = 1 },
 	{ item = "mcl_tools:sword_stone", weight = 8, min = 1, max = 1 },
 	{ item = "mcl_farming:bread",   weight = 15, min = 1, max = 2 },
-	{ item = "mcl_core:redstone",   weight = 12, min = 2, max = 5 },
+	{ item = "mcl_dyes:red",   weight = 12, min = 2, max = 5 },
 	{ item = "mcl_core:emerald",    weight = 3, min = 1, max = 1 },
 }
 

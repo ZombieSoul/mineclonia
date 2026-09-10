@@ -842,6 +842,33 @@ minetest.register_decoration({
 	fill_ratio = 0.01, height = 3, height_max = 4,
 })
 
+-- Nether decorations (MC parity): crimson vegetation in the crimson
+-- forest, sprouts on soul sand, sparse eternal fire on netherrack.
+minetest.register_decoration({
+	deco_type = "simple", decoration = "mcl_crimson:crimson_roots",
+	place_on = {"mcl_crimson:crimson_nylium"},
+	biomes = {"crimson_forest"},
+	fill_ratio = 0.12, height = 1,
+})
+minetest.register_decoration({
+	deco_type = "simple", decoration = "mcl_crimson:crimson_fungus",
+	place_on = {"mcl_crimson:crimson_nylium"},
+	biomes = {"crimson_forest"},
+	fill_ratio = 0.02, height = 1,
+})
+minetest.register_decoration({
+	deco_type = "simple", decoration = "mcl_crimson:nether_sprouts",
+	place_on = {"mcl_nether:soul_sand", "mcl_blackstone:soul_soil"},
+	biomes = {"soul_sand_valley"},
+	fill_ratio = 0.08, height = 1,
+})
+minetest.register_decoration({
+	deco_type = "simple", decoration = "mcl_fire:eternal_fire",
+	place_on = {"mcl_nether:netherrack"},
+	biomes = {"nether_wastes"},
+	fill_ratio = 0.006, height = 1,
+})
+
 ----------------------------------------------------------------------
 -- Tree variety via schematic decorations (single-chunk, safe).
 -- These use the .mts files shipped with mcl_core/mcl_mangrove/etc.
@@ -975,21 +1002,25 @@ if mcl_mobspawners and mcl_mobspawners.setup_spawner then
 	})
 end
 
--- Villager spawning is DISABLED. The villager mob AI calls mcl_villages.get_poi
--- which doesn't exist in our setup (we bypassed mineclonia's village system).
--- Spawning villagers causes a crash when they try to find job sites. Enable
--- only after the get_poi stub is properly implemented.
--- if mcl_mobs and mcl_mobs.spawn then
-if false then
+-- Villager spawning. The mcl_levelgen_shim now provides a real in-memory
+-- POI registry (insert/get/remove/nearest), so villager AI can claim job
+-- sites and beds without crashing. Villagers wander villages, trade, and
+-- claim sites; heat/section mob-cap queries remain no-ops (proximity caps
+-- apply instead). Spawned near village grass paths on top of cobble.
+if mcl_mobs and mcl_mobs.spawn then
 	local villager_cap = 8  -- max villagers per village area
 	minetest.register_abm({
 		label = "Spawn villagers near villages",
-		nodenames = {"mcl_core:grass_path"},
-		neighbors = {"mcl_core:cobble"},
+		-- Blueprint villages build cobble streets/buildings but no grass_path,
+		-- so anchor on cobble. The light + air checks keep spawns on open,
+		-- sunlit surface (never in dungeons).
+		nodenames = {"mcl_core:cobble"},
 		interval = 5,
 		chance = 4,
 		catch_up = false,
 		action = function(pos)
+			if pos.y < 0 then return end -- never in dungeons
+			if (minetest.get_node_light(pos) or 0) < 12 then return end
 			-- Count existing villagers nearby
 			local nearby = 0
 			for _, obj in ipairs(minetest.get_objects_inside_radius(pos, 32)) do
@@ -1000,11 +1031,12 @@ if false then
 			end
 			if nearby >= villager_cap then return end
 
-			-- Find a safe spawn spot on top of the grass_path
-			local spawn_pos = {x = pos.x + math.random(-3, 3), y = pos.y + 1, z = pos.z + math.random(-3, 3)}
+			-- Spawn on top of the cobble (villagers handle falling/walking);
+			-- the snow ABM buries village paths in cold biomes, so demanding
+			-- a pristine air pocket here never fires.
+			local spawn_pos = {x = pos.x, y = pos.y + 1, z = pos.z}
 			local node = minetest.get_node_or_nil(spawn_pos)
-			local below = minetest.get_node_or_nil({x = spawn_pos.x, y = spawn_pos.y - 1, z = spawn_pos.z})
-			if node and below and (node.name == "air" or node.name == "mcl_core:grass_path") and below.name ~= "air" then
+			if node and node.name == "air" then
 				minetest.add_entity(spawn_pos, "mobs_mc:villager")
 			end
 		end,

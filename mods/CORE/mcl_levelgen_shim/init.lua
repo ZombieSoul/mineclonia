@@ -9,20 +9,94 @@
 mcl_levelgen = mcl_levelgen or {}
 mcl_biome_dispatch = mcl_biome_dispatch or {}
 
--- mcl_villages stub: the village mod was removed, but several mob AI files
--- reference mcl_villages functions (get_poi_heat, random_poi_in, etc.).
--- These stubs make those calls safe no-ops so mob AI doesn't crash.
-mcl_villages = mcl_villages or {
-	registered_pois = {},
-	get_poi_heat = function() return 0 end,
-	get_poi_heat_of_section = function() return 0 end,
-	section_position = function() return {x=0, y=0, z=0} end,
-	center_of_section = function() return {x=0, y=0, z=0} end,
-	get_pois_in_section = function() return {} end,
-	get_pois_in_by_nodepos = function() return {} end,
-	random_poi_in = function() return nil end,
-	register_poi = function() end,
-}
+-- mcl_villages replacement: the village mod was removed, but mob AI
+-- (villagers, iron golems, zombies) query a POI (point of interest) registry
+-- for job sites, beds, and bells. This is a real in-memory registry for the
+-- functions the AI exercises; heat/section queries stay no-ops (mob caps
+-- fall back to proximity counts). Not persisted — after a restart villagers
+-- re-provisionalize their sites, which the AI handles gracefully.
+mcl_villages = mcl_villages or {}
+
+mcl_villages.registered_pois = mcl_villages.registered_pois or {}
+function mcl_villages.register_poi(name, def)
+	mcl_villages.registered_pois[name] = def
+end
+
+local poi_by_pos = {}   -- ["x,y,z"] = poi table (shared with poi_by_id)
+local poi_by_id = {}    -- [id] = poi table
+local poi_next_id = 1
+local function poi_key(pos)
+	return pos.x .. "," .. pos.y .. "," .. pos.z
+end
+
+-- Insert a POI at pos for logical poi name `name` (e.g. "mcl_villages:farmer",
+-- "mcl_villages:bed"). Returns false when the position is already claimed.
+function mcl_villages.insert_poi(pos, name)
+	local key = poi_key(pos)
+	if poi_by_pos[key] then
+		return false
+	end
+	local poi = {
+		id = poi_next_id,
+		data = name,
+		min = {x = pos.x, y = pos.y, z = pos.z},
+		max = {x = pos.x, y = pos.y, z = pos.z},
+	}
+	poi_next_id = poi_next_id + 1
+	poi_by_pos[key] = poi
+	poi_by_id[poi.id] = poi
+	return true
+end
+
+-- POI at pos: {id, data} or nil. Callers check .data and .id.
+function mcl_villages.get_poi(pos)
+	if not pos then
+		return nil
+	end
+	local poi = poi_by_pos[poi_key(pos)]
+	if not poi then
+		return nil
+	end
+	return {id = poi.id, data = poi.data}
+end
+
+function mcl_villages.remove_poi(id)
+	local poi = poi_by_id[id]
+	if not poi then
+		return
+	end
+	poi_by_id[id] = nil
+	poi_by_pos[poi_key(poi.min)] = nil
+end
+
+-- Linear scan; POI counts in memory are small. Returns the nearest poi
+-- table (with .min) passing optional filter(poi), or nil.
+function mcl_villages.nearest_poi_in_radius(pos, radius, filter, ...)
+	local best, best_d = nil, radius * radius
+	for _, poi in pairs(poi_by_id) do
+		if not filter or filter(poi, ...) then
+			local dx = poi.min.x - pos.x
+			local dy = poi.min.y - pos.y
+			local dz = poi.min.z - pos.z
+			local d = dx * dx + dy * dy + dz * dz
+			if d <= best_d then
+				best_d = d
+				best = poi
+			end
+		end
+	end
+	return best
+end
+
+-- Heat/section queries: safe no-ops. get_poi_heat < 1.0 keeps zombie POI
+-- targeting off; empty section lists keep iron-golem wander fallbacks on.
+function mcl_villages.get_poi_heat() return 0 end
+function mcl_villages.get_poi_heat_of_section() return 0 end
+function mcl_villages.section_position() return {x=0, y=0, z=0} end
+function mcl_villages.center_of_section() return {x=0, y=0, z=0} end
+function mcl_villages.get_pois_in_section() return {} end
+function mcl_villages.get_pois_in_by_nodepos() return {} end
+function mcl_villages.random_poi_in() return nil end
 
 -- The levelgen is NOT enabled — we use the engine density system.
 mcl_levelgen.levelgen_enabled = false

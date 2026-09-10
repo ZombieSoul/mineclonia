@@ -1687,6 +1687,13 @@ local function place_trial_chambers(vm, area, data, cx, cy, cz)
 end
 ----------------------------------------------------------------------
 core.register_on_feature_placement(function(vm, hits)
+	-- Diagnostic: log each zone hit (emerge-thread Lua state is separate from
+	-- the server env, so tally via server.log grep [MGDENSITY-ZONE]).
+	for _, hit in ipairs(hits) do
+		minetest.log("action", ("[MGDENSITY-ZONE] zone=%s at (%d,%d,%d)"):format(
+			tostring(hit.zone), hit.x, hit.y, hit.z))
+	end
+
 	local minp, maxp = vm:get_emerged_area()
 	local area = VoxelArea:new({MinEdge = minp, MaxEdge = maxp})
 	local data = vm:get_data()

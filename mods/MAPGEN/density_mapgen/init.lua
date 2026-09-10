@@ -579,15 +579,33 @@ minetest.register_dimension("end", {
 		},
 	},
 	density = {
+		-- MC End layout: a GUARANTEED main island at (0,0), a void gap, then
+		-- noise-driven outer islands far out. Composed as
+		--   min( max(main_disc, outer_islands), y_band )
+		-- where main_disc = radial falloff solid within r<48, air by r=96;
+		-- outer_islands = island_noise minus a radial barrier that is 1
+		-- inside r<900 and fades to 0 by r=1400 (so the void gap is real).
+		-- The y_band (next min operand) constrains all islands to y 24..48.
 		type = "min",
 		a = {
-			type = "subtract",
+			type = "max",
 			a = {
-				type = "noise",
-				params = { offset=-0.2, scale=1, spread={x=50,y=30,z=50},
-					seed=8274, octaves=3, persist=0.5 },
+				type = "radial", inner = 48, outer = 96, low = 1.0, high = -1.0,
 			},
-			b = 0.0,
+			b = {
+				type = "subtract",
+				a = {
+					type = "noise",
+					params = { offset=-0.2, scale=1, spread={x=50,y=30,z=50},
+						seed=8274, octaves=3, persist=0.5 },
+				},
+				-- Barrier 2→0 over the gap: 2.0 exceeds any noise peak so the
+				-- void gap is truly empty; islands fade in past r=900.
+				b = {
+					type = "radial", inner = 900, outer = 1400,
+					low = 2.0, high = 0.0,
+				},
+			},
 		},
 		b = {
 			type = "min",
@@ -995,3 +1013,7 @@ end
 
 minetest.log("action", "[density_mapgen] registered 3 density dimensions + " ..
 	"12 biomes + ores + decorations + dungeon loot + village villagers")
+
+-- Zone hits are logged by the mapgen callback as [MGDENSITY-ZONE] lines
+-- (the emerge-thread Lua state is separate from this env, so an in-memory
+-- tally here would always read empty).

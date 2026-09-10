@@ -202,6 +202,8 @@ local c_grindstone = core.get_content_id("mcl_grindstone:grindstone")
 local c_lectern = core.get_content_id("mcl_lectern:lectern")
 local c_bed_white = core.get_content_id("mcl_beds:bed_white_bottom")
 local c_cauldron = core.get_content_id("mcl_cauldrons:cauldron")
+local c_composter = core.get_content_id("mcl_composters:composter")
+local c_barrel = core.get_content_id("mcl_barrels:barrel_closed")
 local c_stone_bricks = core.get_content_id("mcl_core:stonebrick")
 local c_smooth_stone = core.get_content_id("mcl_core:stone_smooth")
 -- Safe getter: returns CONTENT_IGNORE if node doesn't exist
@@ -928,6 +930,28 @@ local function place_village(vm, area, data, cx, cy, cz, seed, p2data)
 		set(fx+i, cy+1, fz+fw, c_oak_fence)
 		set(fx-fw, cy+1, fz+i, c_oak_fence)
 		set(fx+fw, cy+1, fz+i, c_oak_fence)
+	end
+
+	-- Job-site blocks (MC parity): each profession's workstation, placed as
+	-- a market row on the open ground beside the farm so villagers can find
+	-- and claim them (composter=farmer, smoker=butcher, grindstone=weaponsmith,
+	-- lectern=librarian, barrel=fisherman, cauldron=leatherworker).
+	-- Each block snaps down to the local ground: terrain slopes under the
+	-- fixed cy, and a floating workstation is unreachable by villager
+	-- pathfinding (they abort the claim).
+	local jobsites = { c_composter, c_smoker, c_grindstone, c_lectern,
+		c_barrel, c_cauldron }
+	for i, cid in ipairs(jobsites) do
+		if cid ~= core.CONTENT_IGNORE then
+			local jx = fx - fw + (i - 1) * 2
+			local jz = fz + fw + 2
+			local jy = cy + 1
+			while jy > node_min.Y + 1
+					and data[area:index(jx, jy - 1, jz)] == core.CONTENT_AIR do
+				jy = jy - 1
+			end
+			set(jx, jy, jz, cid)
+		end
 	end
 
 	-- Paths: L-shaped from each building to center (grass/dirt only)

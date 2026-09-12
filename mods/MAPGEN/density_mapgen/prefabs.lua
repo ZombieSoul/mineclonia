@@ -363,10 +363,12 @@ blueprints.register("village/lamp_post", {
 })
 
 ----------------------------------------------------------------------
--- Small surface structures (can be migrated from mapgen.lua later)
+-- Small surface structures (Phase 2 migration: these replace the
+-- hand-coded place_* functions in mapgen.lua; geometry matches the
+-- procedural originals)
 ----------------------------------------------------------------------
 
--- Desert well: sandstone with water
+-- Desert well: 3×3 sandstone ring, 4 tall, water inside (was place_desert_well)
 blueprints.register("desert_well", {
 	palette = {
 		S = "mcl_core:sandstone",
@@ -375,44 +377,161 @@ blueprints.register("desert_well", {
 		["."] = nil,
 	},
 	layers = {
-		{y=4, rows={"SSS","SSS","SSS"}},
-		{y=3, rows={"S.S","S.S","S.S"}},
-		{y=2, rows={"S.S","S.S","S.S"}},
-		{y=1, rows={"SWS","W W","SW S"}},
-		{y=0, rows={"SSS","SWS","SSS"}},
+		-- y4: cap ring (open center)
+		{y=4, rows={"SSS","S.S","SSS"}},
+		-- y3..y1: corner posts, water column in the middle
+		{y=3, rows={"S.S","...","S.S"}},
+		{y=2, rows={"S.S","...","S.S"}},
+		{y=1, rows={"S.S",".W.","S.S"}},
+		-- y0: base slab
+		{y=0, rows={"SSS","SSS","SSS"}},
 	},
 })
 
--- Igloo: snow block dome
+-- Igloo: 5×5 snow dome with a south doorway (was place_igloo)
 blueprints.register("igloo", {
 	palette = {
 		S = "mcl_core:snowblock",
-		I = "mcl_core:ice",
 		[" "] = "air",
 		["."] = nil,
 	},
 	layers = {
-		{y=3, rows={".SSS.","SSSSS"}},
-		{y=2, rows={"SSSSS","S...S","SSSSS"}},
-		{y=1, rows={"SSSSS","S...S","SS SS"}},
+		-- y3: 3×3 cap
+		{y=3, rows={".....",".SSS.",".SSS.",".SSS.","....."}},
+		-- y2: ring wall + doorway (gap in the south wall)
+		{y=2, rows={"SSSSS","S...S","S...S","S...S","SS.SS"}},
+		-- y1: ring wall + doorway
+		{y=1, rows={"SSSSS","S...S","S...S","S...S","SS.SS"}},
+		-- y0: floor slab
+		{y=0, rows={"SSSSS","SSSSS","SSSSS","SSSSS","SSSSS"}},
+	},
+})
+
+-- Swamp hut: 5×5 spruce hut on stilts, witch spawner (was place_swamp_hut)
+blueprints.register("swamp_hut", {
+	palette = {
+		L = "mcl_trees:tree_spruce",   -- spruce log (stilts + floor)
+		P = "mcl_trees:tree_oak",      -- oak walls + roof (matches original)
+		G = "mcl_core:glass",          -- window
+		S = "mcl_mobspawners:spawner", -- witch spawner
+		[" "] = "air",
+		["."] = nil,
+	},
+	layers = {
+		-- y4: 7×7 roof slab
+		{y=4, rows={"PPPPPPP","PPPPPPP","PPPPPPP","PPPPPPP","PPPPPPP","PPPPPPP","PPPPPPP"}},
+		-- y3: walls, window in the west wall
+		{y=3, rows={"WWWWW","G...W","W...W","W...W","WWWWW"}},
+		-- y2: walls, spawner center, door gap in the south wall
+		{y=2, rows={"WWWWW","W...W","W.S.W","W...W","WW.WW"}},
+		-- y1: floor slab
+		{y=1, rows={"LLLLL","LLLLL","LLLLL","LLLLL","LLLLL"}},
+		-- y0..y-2: stilts at the corners
+		{y=0,  rows={"L...L",".....",".....",".....","L...L"}},
+		{y=-1, rows={"L...L",".....",".....",".....","L...L"}},
+		{y=-2, rows={"L...L",".....",".....",".....","L...L"}},
+	},
+})
+
+-- Desert temple: 11×11 hollow sandstone pyramid with a booby-trapped
+-- loot chamber underneath (was place_desert_temple). The tiers are
+-- symmetric rings, so they're generated here — data-driven but immune
+-- to ASCII authoring slips.
+local function temple_rows(half_width, solid)
+	-- half_width: ring half-size (0 = apex). solid=true fills the whole
+	-- 11×11 (the base slab). Cells outside the tier are "." (untouched
+	-- terrain); tier edges are S; tier interiors are air; the four corner
+	-- posts (±5,±5) run the full height.
+	local rows = {}
+	for z = -5, 5 do
+		local row = {}
+		for x = -5, 5 do
+			local ax, az = math.abs(x), math.abs(z)
+			local c
+			if solid then
+				c = "S"
+			elseif ax == 5 and az == 5 then
+				c = "S"
+			elseif half_width == 0 then
+				c = "."
+			elseif ax <= half_width and az <= half_width then
+				c = (ax == half_width or az == half_width) and "S" or " "
+			else
+				c = "."
+			end
+			row[#row + 1] = c
+		end
+		rows[#rows + 1] = table.concat(row)
+	end
+	return rows
+end
+
+blueprints.register("desert_temple", {
+	palette = {
+		S = "mcl_core:sandstone",
+		C = "mcl_chests:chest",
+		T = "mcl_tnt:tnt",
+		[" "] = "air",
+		["."] = nil,
+	},
+	layers = {
+		-- y6: corner posts only
+		{y=6, rows=temple_rows(0)},
+		-- y5..y1: hollow tiers, tapering (apex at y5 is the single center block)
+		{y=5, rows=temple_rows(0)},
+		{y=4, rows=temple_rows(1)},
+		{y=3, rows=temple_rows(2)},
+		{y=2, rows=temple_rows(3)},
+		{y=1, rows=temple_rows(4)},
+		-- y0: solid base
+		{y=0, rows=temple_rows(5, true)},
+		-- y-1..y-2: hidden chamber (carved air under the floor)
+		{y=-1, rows={".....",".....",".....",".....","....."}},
+		{y=-2, rows={".....",".....",".....",".....","....."}},
+		-- y-3: chamber floor with chest + TNT traps
+		{y=-3, rows={".....",".T.C.",".....",".T...","....."}},
+	},
+})
+
+-- Ruined portal: broken obsidian frame on a stone pad (was place_ruined_portal)
+blueprints.register("ruined_portal", {
+	palette = {
+		O = "mcl_core:obsidian",
+		S = "mcl_core:stone",
+		["."] = nil,
+	},
+	layers = {
+		-- y4..y1: frame rows (missing blocks = the ruined look)
+		{y=4, rows={"O.OO."}},
+		{y=2, rows={"O..O."}},
+		{y=1, rows={"O...."}},
+		-- y0: grounding stone pad
 		{y=0, rows={"SSSSS","SSSSS","SSSSS"}},
 	},
 })
 
--- Swamp hut: spruce on stilts
-blueprints.register("swamp_hut", {
+-- Buried treasure: chest sunk into sand (was place_buried_treasure)
+blueprints.register("buried_treasure", {
 	palette = {
-		W = "mcl_trees:tree_spruce",
-		P = "mcl_trees:wood_spruce",
-		G = "mcl_panes:pane_natural",
-		[" "] = "air",
+		S = "mcl_core:sand",
+		C = "mcl_chests:chest",
 		["."] = nil,
 	},
 	layers = {
-		{y=4, rows={"PPPPP","PPPPP","PPPPP"}},
-		{y=3, rows={"PGGPG","P...P","PGGPG"}},
-		{y=2, rows={"PGGPG","P...P","PG  GP"}},
-		{y=1, rows={"PPPPP","PPPPP","PPPPP"}},
+		{y=0, rows={".S.","SCS",".S."}},
+	},
+})
+
+-- Nether fossil: bone rib cage on soul sand (was place_nether_fossil)
+blueprints.register("nether_fossil", {
+	palette = {
+		B = "mcl_core:bone_block",
+		["."] = nil,
+	},
+	layers = {
+		{y=2, rows={".....",".....","..B..",".....","....."}},
+		{y=1, rows={"..B..","B...B",".....","..B..","....."}},
+		{y=0, rows={".BBB.",".BBB.",".BBB.",".....","....."}},
 	},
 })
 

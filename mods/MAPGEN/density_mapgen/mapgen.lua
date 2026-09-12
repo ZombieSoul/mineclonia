@@ -247,36 +247,6 @@ local function make_fill(area, data)
 	end
 end
 
-local function place_desert_well(vm, area, data, cx, cy, cz)
-	-- A 3x3 well, 4 blocks tall, with water in the center.
-	for dz = -1, 1 do
-	for dx = -1, 1 do
-		local fi = area:index(cx + dx, cy, cz + dz)
-		if data[fi] == c_sand or data[fi] == c_sandstone then
-			data[fi] = c_sandstone
-		end
-	end
-	end
-	data[area:index(cx, cy + 1, cz)] = c_water
-	for dy = 1, 4 do
-		for _, off in ipairs({{-1,-1},{-1,1},{1,-1},{1,1}}) do
-			local pi = area:index(cx + off[1], cy + dy, cz + off[2])
-			if area:containsp({x=cx+off[1], y=cy+dy, z=cz+off[2]}) then
-				data[pi] = c_sandstone
-			end
-		end
-	end
-	for dz = -1, 1 do
-	for dx = -1, 1 do
-		if not (dx == 0 and dz == 0) then
-			local ti = area:index(cx + dx, cy + 4, cz + dz)
-			if area:containsp({x=cx+dx, y=cy+4, z=cz+dz}) then
-				data[ti] = c_sandstone
-			end
-		end
-	end
-	end
-end
 
 -- Place a nether fortress: a cross-shaped structure with corridors,
 -- a central blaze spawner room, and nether brick architecture.
@@ -494,151 +464,11 @@ end
 
 -- Desert temple: a pyramid of sandstone with a hidden chamber underneath
 -- containing a loot chest and a TNT pressure-plate trap.
-local function place_desert_temple(vm, area, data, cx, cy, cz)
-	local function set(x, y, z, cid)
-		if area:containsp({x=x, y=y, z=z}) then
-			data[area:index(x, y, z)] = cid
-		end
-	end
-
-	-- Pyramid base (11x11), tapering to a point at the top.
-	-- Level 0 (base): radius 5, Level 1: radius 4, ... Level 5: radius 0
-	for level = 0, 5 do
-		local r = 5 - level
-		local y = cy + level
-		for dz = -r, r do
-		for dx = -r, r do
-			-- Hollow pyramid: only walls on the perimeter
-			if math.abs(dx) == r or math.abs(dz) == r or level == 5 then
-				set(cx + dx, y, cz + dz, c_sandstone)
-			end
-		end
-		end
-	end
-
-	-- Interior: clear out and place floor
-	for level = 0, 4 do
-		local r = 5 - level
-		for dz = -r+1, r-1 do
-		for dx = -r+1, r-1 do
-			set(cx + dx, cy + level, cz + dz, core.CONTENT_AIR)
-		end
-		end
-	end
-	-- Floor
-	for dz = -4, 4 do
-	for dx = -4, 4 do
-		set(cx + dx, cy, cz + dz, c_sandstone)
-	end
-	end
-
-	-- Underground chamber (below the temple floor)
-	for dz = -2, 2 do
-	for dx = -2, 2 do
-		-- Carve out a 3-deep pit
-		for dy = 1, 3 do
-			set(cx + dx, cy - dy, cz + dz, core.CONTENT_AIR)
-		end
-	end
-	end
-
-	-- Loot chest at the bottom of the pit
-	set(cx, cy - 3, cz, c_chest)
-
-	-- TNT trap: 2x2 TNT under pressure plate (simulated with TNT blocks
-	-- adjacent to the chest)
-	set(cx - 1, cy - 3, cz - 1, c_tnt)
-	set(cx + 1, cy - 3, cz + 1, c_tnt)
-
-	-- Pillars at the 4 corners (decorative)
-	for _, off in ipairs({{-5,-5},{-5,5},{5,-5},{5,5}}) do
-		for dy = 0, 6 do
-			set(cx + off[1], cy + dy, cz + off[2], c_sandstone)
-		end
-	end
-end
 
 -- Ruined portal: a broken obsidian frame with crying stone and a few
 -- magma/glowstone blocks. Appears scattered in any biome.
-local function place_ruined_portal(vm, area, data, cx, cy, cz)
-	local function set(x, y, z, cid)
-		if area:containsp({x=x, y=y, z=z}) then
-			data[area:index(x, y, z)] = cid
-		end
-	end
-
-	-- A 4x5 obsidian portal frame, partially broken (ruined)
-	-- Layout (front view):
-	--   O O O O
-	--   O . . O
-	--   O . . O
-	--   O . . O
-	--   O O O O
-	-- We place it with some blocks missing for a "ruined" look.
-	local pattern = {
-		{1,1,1,1},
-		{1,0,0,1},
-		{1,0,0,1},
-		{1,0,0,0},  -- missing corner
-		{0,1,1,1},  -- broken bottom
-	}
-
-	for row = 1, 5 do
-		for col = 1, 4 do
-			if pattern[row][col] == 1 then
-				-- Use the hit seed to randomly skip some blocks (ruined look)
-				local should_place = true
-				if (row + col) % 3 == 0 then should_place = false end
-				if should_place then
-					set(cx + col - 2, cy + 5 - row, cz, c_obsidian)
-				end
-			end
-		end
-	end
-
-	-- Some stone/dirt around the base for grounding
-	for dz = -1, 1 do
-	for dx = -2, 2 do
-		set(cx + dx, cy, cz + dz, c_stone)
-	end
-	end
-end
 
 -- Igloo: a small snow dome with a hidden basement entrance.
-local function place_igloo(vm, area, data, cx, cy, cz)
-	local function set(x, y, z, cid)
-		if area:containsp({x=x, y=y, z=z}) then
-			data[area:index(x, y, z)] = cid
-		end
-	end
-	-- Snow dome (5x3x5)
-	for dz = -2, 2 do
-	for dx = -2, 2 do
-		-- Floor
-		set(cx+dx, cy, cz+dz, c_snowblock)
-	end
-	end
-	-- Walls (hollow)
-	for level = 1, 2 do
-		local r = 2
-		for dz = -r, r do
-		for dx = -r, r do
-			if math.abs(dx) == r or math.abs(dz) == r then
-				set(cx+dx, cy+level, cz+dz, c_snowblock)
-			end
-		end
-		end
-	end
-	-- Top
-	for dz = -1, 1 do
-	for dx = -1, 1 do
-		set(cx+dx, cy+3, cz+dz, c_snowblock)
-	end
-	end
-	-- Doorway (clear 2 blocks on one side)
-	set(cx, cy+1, cz+2, core.CONTENT_AIR)
-	set(cx, cy+2, cz+2, core.CONTENT_AIR)
-end
 
 -- Shipwreck: a broken wooden hull on the beach or underwater.
 -- ============================================================================
@@ -946,7 +776,7 @@ local function place_village(vm, area, data, cx, cy, cz, seed, p2data)
 			local jx = fx - fw + (i - 1) * 2
 			local jz = fz + fw + 2
 			local jy = cy + 1
-			while jy > node_min.Y + 1
+			while jy > area.MinEdge.y + 1
 					and data[area:index(jx, jy - 1, jz)] == core.CONTENT_AIR do
 				jy = jy - 1
 			end
@@ -1226,28 +1056,6 @@ local function place_jungle_temple(vm, area, data, cx, cy, cz)
 end
 
 -- Swamp hut: small wooden hut on stilts over water.
-local function place_swamp_hut(vm, area, data, cx, cy, cz)
-	local function set(x,y,z,cid) if area:containsp({x=x,y=y,z=z}) then data[area:index(x,y,z)]=cid end end
-	local function fill(x1,y1,z1,x2,y2,z2,cid) for z=z1,z2 do for y=y1,y2 do for x=x1,x2 do set(x,y,z,cid) end end end end
-	-- stilts
-	for _,off in ipairs({{-2,-2},{-2,2},{2,-2},{2,2}}) do
-		for dy=-2,0 do set(cx+off[1],cy+dy,cz+off[2],c_spruce_log) end
-	end
-	-- floor
-	fill(cx-2,cy+1,cz-2,cx+2,cy+1,cz+2,c_spruce_log)
-	fill(cx-2,cy+2,cz-2,cx+2,cy+3,cz+2,core.CONTENT_AIR)
-	-- walls
-	for y=2,3 do
-		for dz=-2,2 do set(cx-2,cy+y,cz+dz,c_oak_wood); set(cx+2,cy+y,cz+dz,c_oak_wood) end
-		for dx=-2,2 do set(cx+dx,cy+y,cz-2,c_oak_wood); set(cx+dx,cy+y,cz+2,c_oak_wood) end
-	end
-	fill(cx-3,cy+4,cz-3,cx+3,cy+4,cz+3,c_oak_wood) -- roof
-	-- door + window
-	set(cx,cy+2,cz+2,core.CONTENT_AIR)
-	set(cx-2,cy+3,cz,c_glass)
-	-- witch spawner
-	set(cx,cy+2,cz,c_spawner)
-end
 
 -- ============================================================================
 -- PILLAGER OUTPOST — tall dark oak watchtower + surrounding tent cluster
@@ -1464,23 +1272,8 @@ local function place_ocean_ruins(vm, area, data, cx, cy, cz)
 end
 
 -- Buried treasure: a chest buried just under the sand.
-local function place_buried_treasure(vm, area, data, cx, cy, cz)
-	local function set(x,y,z,cid) if area:containsp({x=x,y=y,z=z}) then data[area:index(x,y,z)]=cid end end
-	set(cx,cy,cz,c_chest)
-	-- surround with sand
-	set(cx-1,cy,cz,c_sand); set(cx+1,cy,cz,c_sand)
-	set(cx,cy,cz-1,c_sand); set(cx,cy,cz+1,c_sand)
-end
 
 -- Nether fossil: scattered bone blocks on soul sand.
-local function place_nether_fossil(vm, area, data, cx, cy, cz)
-	local function set(x,y,z,cid) if area:containsp({x=x,y=y,z=z}) then data[area:index(x,y,z)]=cid end end
-	-- skull shape: 3x3 bone block base with rib cage
-	for dz=-1,1 do for dx=-1,1 do set(cx+dx,cy,cz+dz,c_bone_block) end end
-	set(cx,cy+1,cz-1,c_bone_block); set(cx,cy+1,cz+1,c_bone_block)
-	set(cx,cy+2,cz,c_bone_block)
-	set(cx-2,cy+1,cz,c_bone_block); set(cx+2,cy+1,cz,c_bone_block)
-end
 
 -- Bastion remnant: blackstone structure with gold/loot.
 -- ============================================================================
@@ -1775,7 +1568,7 @@ core.register_on_feature_placement(function(vm, hits)
 			local surf_idx = area:index(hit.x, hit.y, hit.z)
 			if data[surf_idx] ~= c_sand then goto next_hit end
 
-			place_desert_well(vm, area, data, hit.x, hit.y, hit.z)
+			blueprints.place(vm, area, data, hit.x, hit.y, hit.z, "desert_well")
 			modified = true
 
 		elseif hit.zone == "nether_fortress" then
@@ -1795,7 +1588,7 @@ core.register_on_feature_placement(function(vm, hits)
 			local surf_idx = area:index(hit.x, hit.y, hit.z)
 			if data[surf_idx] ~= c_sand then goto next_hit end
 
-			place_desert_temple(vm, area, data, hit.x, hit.y, hit.z)
+			blueprints.place(vm, area, data, hit.x, hit.y, hit.z, "desert_temple")
 			modified = true
 
 		elseif hit.zone == "ruined_portal" then
@@ -1808,13 +1601,13 @@ core.register_on_feature_placement(function(vm, hits)
 				goto next_hit
 			end
 
-			place_ruined_portal(vm, area, data, hit.x, hit.y, hit.z)
+			blueprints.place(vm, area, data, hit.x, hit.y, hit.z, "ruined_portal")
 			modified = true
 
 		elseif hit.zone == "igloo" then
 			local surf_idx = area:index(hit.x, hit.y, hit.z)
 			if data[surf_idx] ~= c_snowblock then goto next_hit end
-			place_igloo(vm, area, data, hit.x, hit.y, hit.z)
+			blueprints.place(vm, area, data, hit.x, hit.y, hit.z, "igloo")
 			modified = true
 
 		elseif hit.zone == "shipwreck" then
@@ -1880,7 +1673,7 @@ core.register_on_feature_placement(function(vm, hits)
 		elseif hit.zone == "swamp_hut" then
 			local surf_idx = area:index(hit.x, hit.y, hit.z)
 			if data[surf_idx] == c_water or data[surf_idx] == c_grass then
-				place_swamp_hut(vm, area, data, hit.x, hit.y, hit.z)
+				blueprints.place(vm, area, data, hit.x, hit.y, hit.z, "swamp_hut")
 				modified = true
 			end
 
@@ -1908,7 +1701,7 @@ core.register_on_feature_placement(function(vm, hits)
 		elseif hit.zone == "buried_treasure" then
 			local surf_idx = area:index(hit.x, hit.y, hit.z)
 			if data[surf_idx] == c_sand then
-				place_buried_treasure(vm, area, data, hit.x, hit.y, hit.z)
+				blueprints.place(vm, area, data, hit.x, hit.y, hit.z, "buried_treasure")
 				modified = true
 			end
 
@@ -1922,7 +1715,7 @@ core.register_on_feature_placement(function(vm, hits)
 		elseif hit.zone == "nether_fossil" then
 			local surf_idx = area:index(hit.x, hit.y, hit.z)
 			if data[surf_idx] == c_netherrack then
-				place_nether_fossil(vm, area, data, hit.x, hit.y, hit.z)
+				blueprints.place(vm, area, data, hit.x, hit.y, hit.z, "nether_fossil")
 				modified = true
 			end
 		end

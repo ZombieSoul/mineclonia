@@ -190,6 +190,8 @@ local c_trial_spawner = core.get_content_id("mcl_trial_spawners:trialspawner")
 local c_nether_brick_fence = core.get_content_id("mcl_fences:nether_brick_fence")
 local c_nether_wart = core.get_content_id("mcl_nether:nether_wart")
 local c_soulsand = core.get_content_id("mcl_nether:soul_sand")
+local c_soul_soil = core.get_content_id("mcl_blackstone:soul_soil")
+local c_crimson_nylium = core.get_content_id("mcl_crimson:crimson_nylium")
 local c_oak_fence = core.get_content_id("mcl_fences:oak_fence")
 -- Village building materials
 local c_oak_log = core.get_content_id("mcl_trees:tree_oak")
@@ -259,207 +261,73 @@ end
 -- a seeded PRNG so the same chunk always produces the same fortress.
 -- ============================================================================
 local function place_nether_fortress(vm, area, data, cx, cy, cz, seed)
-	local set = make_set(area, data)
-	local fill = make_fill(area, data)
 	local pr = PseudoRandom((seed or 0) % 1000000)
 
-	-- Material palette
-	local NB = c_nether_brick       -- nether brick block (walls, floor)
-	local NBF = c_nether_brick_fence
-	local AIR = core.CONTENT_AIR
+	-- Phase 3: the fortress is composed from declarative blueprint pieces
+	-- (fortress/hub, corridor, blaze_platform, wart_garden, dead_end) laid
+	-- out by the same arm-growth logic as before. Pieces tile: corridors are
+	-- 4-long segments; rotation 0 runs along X, 90 runs along Z.
+	blueprints.place(vm, area, data, cx, cy, cz, "fortress/hub")
 
-	-- Build an enclosed corridor segment from (x1,y,z1) to (x2,y,z2) along
-	-- the X or Z axis. 7-wide internal (3 blocks tall), walls=floor=ceiling=NB.
-	-- dir: "x" or "z". length is the distance along that axis.
-	local function corridor(ox, oz, dir, length, oy)
-		oy = oy or cy
-		local hw = 2  -- half-width: corridor is 5 wide (walls at ±2)
-		if dir == "x" then
-			local x1, x2 = math.min(ox, ox+length), math.max(ox, ox+length)
-			-- carve + floor + ceiling
-			fill(x1, oy+1, oz-hw+1, x2, oy+3, oz+hw-1, AIR)
-			fill(x1, oy,   oz-hw,   x2, oy,   oz+hw,   NB)
-			fill(x1, oy+4, oz-hw,   x2, oy+4, oz+hw,   NB)
-			-- walls
-			for x = x1, x2 do
-				for y = oy+1, oy+3 do
-					set(x, y, oz-hw, NB)
-					set(x, y, oz+hw, NB)
-				end
-			end
-		else
-			local z1, z2 = math.min(oz, oz+length), math.max(oz, oz+length)
-			fill(ox-hw+1, oy+1, z1, ox+hw-1, oy+3, z2, AIR)
-			fill(ox-hw,   oy,   z1, ox+hw,   oy,   z2, NB)
-			fill(ox-hw,   oy+4, z1, ox+hw,   oy+4, z2, NB)
-			for z = z1, z2 do
-				for y = oy+1, oy+3 do
-					set(ox-hw, y, z, NB)
-					set(ox+hw, y, z, NB)
-				end
-			end
-		end
-	end
-
-	-- Blaze spawner platform: a fenced outdoor platform with the spawner.
-	local function blaze_platform(ox, oz, oy)
-		oy = oy or cy
-		local r = 5
-		-- floor
-		fill(ox-r, oy, oz-r, ox+r, oy, oz+r, NB)
-		-- clear above
-		fill(ox-r, oy+1, oz-r, ox+r, oy+5, oz+r, AIR)
-		-- corner pillars with nether-brick fences
-		for _, off in ipairs({{-r,-r},{-r,r},{r,-r},{r,r}}) do
-			for dy = 1, 5 do
-				set(ox+off[1], oy+dy, oz+off[2], NBF)
-			end
-			-- solid corner post
-			for dy = 0, 6 do
-				set(ox+off[1], oy+dy, oz+off[2], dy < 1 and NB or (dy > 5 and NB or NBF))
-			end
-		end
-		-- blaze spawner in center
-		set(ox, oy+1, oz, c_spawner)
-		-- glowstone lighting
-		set(ox, oy+6, oz, c_glowstone)
-	end
-
-	-- Nether wart garden: soul sand patch with wart, enclosed by stairs.
-	local function wart_garden(ox, oz, oy)
-		oy = oy or cy
-		local r = 3
-		fill(ox-r, oy, oz-r, ox+r, oy, oz+r, c_soulsand)
-		-- wart on top
-		for dz = -r+1, r-1 do
-		for dx = -r+1, r-1 do
-			set(ox+dx, oy+1, oz+dz, c_nether_wart)
-		end
-		end
-		-- surrounding nether brick floor
-		fill(ox-r-1, oy, oz-r-1, ox+r+1, oy, oz+r+1, NB)
-		fill(ox-r-1, oy, oz-r-1, ox+r+1, oy, oz-r-1, NB)
-		fill(ox-r-1, oy, oz+r+1, ox+r+1, oy, oz+r+1, NB)
-		fill(ox-r-1, oy, oz-r-1, ox-r-1, oy, oz+r+1, NB)
-		fill(ox+r+1, oy, oz-r-1, ox+r+1, oy, oz+r+1, NB)
-		-- re-apply soul sand (overdrawn by border)
-		fill(ox-r, oy, oz-r, ox+r, oy, oz+r, c_soulsand)
-		for dz = -r+1, r-1 do
-		for dx = -r+1, r-1 do
-			set(ox+dx, oy+1, oz+dz, c_nether_wart)
-		end
-		end
-	end
-
-	-- Lava well: a small 3x3 well of lava in the floor (the fortress hub
-	-- landmark in Minecraft). Returns nothing; modifies in place.
-	local function lava_well(ox, oz, oy)
-		fill(ox-1, oy,   oz-1, ox+1, oy,   oz+1, NB)
-		fill(ox-1, oy+1, oz-1, ox+1, oy+1, oz+1, c_nether_lava)
-		set(ox, oy+1, oz, c_nether_lava)
-	end
-
-	-- === Central crossing (19x7 footprint at the anchor) ===
-	-- Build the hub: a 7x7 room with 4 corridor stubs extending each cardinal
-	-- direction for 4 blocks. This is the root everything connects to.
 	local hub_r = 3
-	-- floor + ceiling
-	fill(cx-hub_r, cy, cz-hub_r, cx+hub_r, cy, cz+hub_r, NB)
-	fill(cx-hub_r, cy+6, cz-hub_r, cx+hub_r, cy+6, cz+hub_r, NB)
-	-- clear interior
-	fill(cx-hub_r, cy+1, cz-hub_r, cx+hub_r, cy+5, cz+hub_r, AIR)
-	-- walls
-	for y = cy+1, cy+5 do
-		for i = -hub_r, hub_r do
-			set(cx-hub_r, y, cz+i, NB)
-			set(cx+hub_r, y, cz+i, NB)
-			set(cx+i, y, cz-hub_r, NB)
-			set(cx+i, y, cz+hub_r, NB)
-		end
-	end
-	-- doorways in each wall (3-wide, 2-tall)
-	for _, dir in ipairs({"x","z"}) do
-		for _, sgn in ipairs({-1, 1}) do
-			for dy = 1, 2 do
-				if dir == "x" then
-					for dz = -1, 1 do
-						set(cx + sgn*hub_r, cy+dy, cz+dz, AIR)
-					end
-				else
-					for dx = -1, 1 do
-						set(cx+dx, cy+dy, cz + sgn*hub_r, AIR)
-					end
-				end
-			end
-		end
-	end
-	-- lava well in center of hub
-	lava_well(cx, cz, cy)
-	-- glowstone in hub ceiling
-	set(cx, cy+6, cz, c_glowstone)
-	set(cx-2, cy+6, cz-2, c_glowstone)
-	set(cx+2, cy+6, cz+2, c_glowstone)
-
-	-- === Procedural arms growth ===
-	-- From each cardinal door, grow a corridor that may hit one of:
-	-- blaze platform, wart garden, dead-end, or another crossing stub.
-	-- Each arm's length and endpoint type is decided by the PRNG.
-	local arm_len = 12 + pr:next(0, 8)  -- 12-20 blocks
+	local arm_len = 4 * pr:next(3, 5)  -- 12-20, tiled by 4-long segments
 	for _, arm in ipairs({
-		{dir="x", dx=1,  dz=0},
-		{dir="x", dx=-1, dz=0},
-		{dir="z", dx=0,  dz=1},
-		{dir="z", dx=0,  dz=-1},
+		{dx=1,  dz=0,  rot=0},
+		{dx=-1, dz=0,  rot=0},
+		{dx=0,  dz=1,  rot=90},
+		{dx=0,  dz=-1, rot=90},
 	}) do
-		local start_off = hub_r + 1  -- first block past the doorway
-		local sx = cx + arm.dx * start_off
-		local sz = cz + arm.dz * start_off
-		-- corridor from doorway outward
-		if arm.dir == "x" then
-			corridor(sx - (arm.dx < 0 and arm_len or 0), sz, "x", arm_len, cy)
-		else
-			corridor(sx, sz - (arm.dz < 0 and arm_len or 0), "z", arm_len, cy)
+		-- Tile corridor segments from the hub doorway outward.
+		local segments = arm_len / 4
+		for i = 0, segments - 1 do
+			local sx = cx + arm.dx * (hub_r + 2 + i * 4)
+			local sz = cz + arm.dz * (hub_r + 2 + i * 4)
+			blueprints.place(vm, area, data, sx, cy, sz,
+				"fortress/corridor", arm.rot)
 		end
-		-- endpoint type (deterministic per arm via PRNG)
-		local end_x = cx + arm.dx * (start_off + arm_len)
-		local end_z = cz + arm.dz * (start_off + arm_len)
+
+		-- Endpoint structure past the last segment.
+		local end_x = cx + arm.dx * (hub_r + arm_len)
+		local end_z = cz + arm.dz * (hub_r + arm_len)
 		local etype = pr:next(1, 4)
-		if etype == 1 then
-			blaze_platform(end_x, end_z, cy)
-		elseif etype == 2 then
-			wart_garden(end_x, end_z, cy)
+		if etype == 2 then
+			blueprints.place(vm, area, data, end_x, cy, end_z,
+				"fortress/wart_garden")
 		elseif etype == 3 then
-			-- dead-end: cap with a wall + small loot alcove
-			fill(end_x-2, cy+1, end_z-2, end_x+2, cy+1, end_z+2, AIR)
-			set(end_x, cy+1, end_z, c_chest)
-			set(end_x + arm.dx*2, cy+3, end_z + arm.dz*2, c_glowstone)
+			blueprints.place(vm, area, data, end_x, cy, end_z,
+				"fortress/dead_end")
 		else
-			-- blaze platform variant (most common in MC)
-			blaze_platform(end_x, end_z, cy)
+			-- blaze platform: the most common endpoint in MC
+			blueprints.place(vm, area, data, end_x, cy, end_z,
+				"fortress/blaze_platform")
 		end
 	end
 
-	-- === Upper level: staircase + second-floor bridge ===
-	-- A staircase from the hub up to an elevated open-air bridge.
+	-- Upper level: staircase to an open-air bridge with fence rails,
+	-- ending at a second blaze platform. Kept procedural (one-off shape).
+	local NBF = core.get_content_id("mcl_fences:nether_brick_fence")
+	local NB = core.get_content_id("mcl_nether:nether_brick")
+	local GLOW = core.get_content_id("mcl_nether:glowstone")
+	local set = make_set(area, data)
+	local fill = make_fill(area, data)
+	local AIR = core.CONTENT_AIR
 	local stair_x = cx + 4
 	for dy = 1, 6 do
 		fill(stair_x, cy+dy, cz-1, stair_x, cy+dy, cz+1, NB)
 		set(stair_x, cy+dy, cz, AIR)
 	end
-	-- Open-air bridge extending +X from the staircase top (no ceiling)
 	local bridge_len = 14
 	local bridge_y = cy + 6
 	fill(stair_x+1, bridge_y, cz-1, stair_x+bridge_len, bridge_y, cz+1, NB)
 	fill(stair_x+1, bridge_y+1, cz-1, stair_x+bridge_len, bridge_y+1, cz+1, AIR)
-	-- fence rails on the bridge
 	for x = stair_x+1, stair_x+bridge_len do
 		set(x, bridge_y+1, cz-2, NBF)
 		set(x, bridge_y+1, cz+2, NBF)
 		set(x, bridge_y, cz-2, NB)
 		set(x, bridge_y, cz+2, NB)
 	end
-	-- second blaze platform at the bridge end
-	blaze_platform(stair_x+bridge_len, cz, bridge_y)
+	blueprints.place(vm, area, data, stair_x + bridge_len, bridge_y, cz,
+		"fortress/blaze_platform")
 end
 
 -- Desert temple: a pyramid of sandstone with a hidden chamber underneath
@@ -762,15 +630,15 @@ local function place_village(vm, area, data, cx, cy, cz, seed, p2data)
 		set(fx+fw, cy+1, fz+i, c_oak_fence)
 	end
 
-	-- Job-site blocks (MC parity): each profession's workstation, placed as
-	-- a market row on the open ground beside the farm so villagers can find
-	-- and claim them (composter=farmer, smoker=butcher, grindstone=weaponsmith,
-	-- lectern=librarian, barrel=fisherman, cauldron=leatherworker).
+	-- Job-site blocks (MC parity): professions whose workstation has no
+	-- dedicated building live outdoors near the farm (composter=farmer,
+	-- barrel=fisherman, cauldron=leatherworker). Butcher/library/weaponsmith
+	-- workstations are already inside their blueprints; their outdoor
+	-- duplicates were removed in the Phase 3 fold-in.
 	-- Each block snaps down to the local ground: terrain slopes under the
 	-- fixed cy, and a floating workstation is unreachable by villager
 	-- pathfinding (they abort the claim).
-	local jobsites = { c_composter, c_smoker, c_grindstone, c_lectern,
-		c_barrel, c_cauldron }
+	local jobsites = { c_composter, c_barrel, c_cauldron }
 	for i, cid in ipairs(jobsites) do
 		if cid ~= core.CONTENT_IGNORE then
 			local jx = fx - fw + (i - 1) * 2
@@ -910,132 +778,34 @@ end
 -- → optional ship off the top tower.
 -- ============================================================================
 local function place_end_city(vm, area, data, cx, cy, cz, seed)
-	local set = make_set(area, data)
-	local fill = make_fill(area, data)
 	local pr = PseudoRandom((seed or 0) % 1000000)
-	local AIR = core.CONTENT_AIR
 
-	-- Build a purpur tower of given half-width and height at (ox, base_y, oz).
-	-- Returns the Y of the roof (top of the tower). Adds end rods on corners.
-	local function tower(ox, oy, oz, hw, height)
-		-- floor
-		fill(ox-hw, oy, oz-hw, ox+hw, oy, oz+hw, c_purpur)
-		-- walls + interior clear
-		for y = oy+1, oy+height-1 do
-			for i = -hw, hw do
-				set(ox-hw, y, oz+i, c_purpur)
-				set(ox+hw, y, oz+i, c_purpur)
-				set(ox+i, y, oz-hw, c_purpur)
-				set(ox+i, y, oz+hw, c_purpur)
-			end
-		end
-		fill(ox-hw+1, oy+1, oz-hw+1, ox+hw-1, oy+height-1, oz+hw-1, AIR)
-		-- roof
-		fill(ox-hw, oy+height, oz-hw, ox+hw, oy+height, oz+hw, c_purpur)
-		-- purpur pillar corners
-		for _, off in ipairs({{-hw+1,-hw+1},{-hw+1,hw-1},{hw-1,-hw+1},{hw-1,hw-1}}) do
-			for dy = 1, height-1 do
-				set(ox+off[1], oy+dy, oz+off[2], c_purpur_pillar)
-			end
-		end
-		-- end rods on roof corners
-		for _, off in ipairs({{-hw,-hw},{-hw,hw},{hw,-hw},{hw,hw}}) do
-			set(ox+off[1], oy+height+1, oz+off[2], c_end_rod)
-		end
-		return oy + height
-	end
+	-- Phase 3: the city is composed from declarative pieces (endcity/base,
+	-- tower9, tower7, bridge7, ship). Tower doorways face the connecting
+	-- bridge via rotation (south at rot 0; rot 90 maps south -> west).
+	blueprints.place(vm, area, data, cx, cy, cz, "endcity/base")
+	blueprints.place(vm, area, data, cx, cy, cz, "endcity/tower9")
 
-	-- A horizontal bridge of given length at base_y, along dir "x"/"z".
-	-- Purpur slab floor, open sides, 2 blocks tall.
-	local function bridge(ox, oy, oz, dir, len)
-		for i = 0, len-1 do
-			local bx, bz = ox, oz
-			if dir == "x" then bx = ox + i
-			else bz = oz + i end
-			-- floor (3 wide)
-			for w = -1, 1 do
-				if dir == "x" then set(bx, oy, bz+w, c_purpur)
-				else set(bx+w, oy, bz, c_purpur) end
-			end
-			-- end rods every 4 blocks (vanilla detail)
-			if i % 4 == 3 then
-				if dir == "x" then set(bx, oy+2, bz, c_end_rod)
-				else set(bx, oy+2, bz, c_end_rod) end
-			end
-		end
-	end
-
-	-- The end ship: a small floating boat with a dragon head, an elytra frame
-	-- in the stern, and a brewing stand. Built at (ox, oy, oz) facing -dir.
-	local function end_ship(ox, oy, oz)
-		-- hull: 7x4x7 box
-		for dy = 0, 4 do
-			for dz = -3, 3 do
-			for dx = -3, 3 do
-				local edge = (math.abs(dx) == 3 or math.abs(dz) == 3 or dy == 4)
-				if edge then
-					set(ox+dx, oy+dy, oz+dz, c_purpur)
-				else
-					set(ox+dx, oy+dy, oz+dz, AIR)
-				end
-			end
-			end
-		end
-		-- floor
-		fill(ox-3, oy, oz-3, ox+3, oy, oz+3, c_purpur)
-		-- mast (purpur pillar) at the center, with end rod on top
-		for dy = 1, 8 do set(ox, oy+dy, oz, c_purpur_pillar) end
-		set(ox, oy+9, oz, c_end_rod)
-		-- elytra frame: two obsidian pillars + crying obsidian (loot surrogate)
-		set(ox-1, oy+1, oz-2, c_obsidian)
-		set(ox+1, oy+1, oz-2, c_obsidian)
-		set(ox, oy+1, oz-2, c_chest)  -- contains elytra in MC; chest here
-		-- lanterns
-		set(ox-3, oy+3, oz, c_end_rod)
-		set(ox+3, oy+3, oz, c_end_rod)
-	end
-
-	-- === Build the city ===
-	-- Base platform
-	fill(cx-5, cy-1, cz-5, cx+5, cy, cz+5, c_end_stone)
-
-	-- Base tower: 5x5 (hw=2), 9 tall → roof at cy+9
-	local base_top = tower(cx, cy, cz, 2, 9)
-	-- doorway
-	set(cx, cy+1, cz+2, AIR)
-	set(cx, cy+2, cz+2, AIR)
-	-- floor divider (2 floors inside)
-	fill(cx-2, cy+4, cz-2, cx+2, cy+4, cz+2, c_purpur)
-	-- staircase hole
-	set(cx, cy+4, cz, AIR)
-	set(cx, cy+5, cz, AIR)
-	-- chest on top floor
-	set(cx, base_top-1, cz, c_chest)
-
-	-- Mid tower to the +X via a bridge at floor 2 height (cy+5)
-	local mid_x = cx + 10
+	-- Mid tower to the +X via a bridge at floor-2 height (cy+5).
 	local bridge_y = cy + 5
-	bridge(cx+3, bridge_y, cz, "x", 7)  -- bridge from base wall to mid tower
-	local mid_top = tower(mid_x, bridge_y, cz, 2, 7)
-	-- mid tower doorway facing the bridge
-	set(mid_x, bridge_y+1, cz-2, AIR)
-	set(mid_x, bridge_y+2, cz-2, AIR)
-	-- chest in mid tower
-	set(mid_x, bridge_y+5, cz, c_chest)
+	local mid_x = cx + 10
+	blueprints.place(vm, area, data, cx + 6, bridge_y, cz, "endcity/bridge7", 0)
+	blueprints.place(vm, area, data, mid_x, bridge_y, cz, "endcity/tower7", 90)
 
-	-- Top tower to the +Z from mid tower via a bridge
+	-- Top tower to the +Z from the mid tower's roof.
+	local mid_top = bridge_y + 7
 	local top_z = cz + 10
-	bridge(mid_x, mid_top+1, cz+3, "z", 7)
-	tower(mid_x, mid_top+1, top_z, 2, 7)
-	set(mid_x-2, mid_top+2, top_z, AIR)
-	set(mid_x-2, mid_top+3, top_z, AIR)
+	blueprints.place(vm, area, data, mid_x, mid_top + 1, cz + 6,
+		"endcity/bridge7", 90)
+	blueprints.place(vm, area, data, mid_x, mid_top + 1, top_z,
+		"endcity/tower7", 90)
 
-	-- Ship: 12.5% chance, branching off the mid tower at bridge_y + 4
+	-- End ship: 12.5% chance, branching off the mid tower.
 	if pr:next(1, 8) == 1 then
-		local ship_x = mid_x + 12
-		end_ship(ship_x, bridge_y + 6, cz + 8)
-		-- short bridge to the ship
-		bridge(mid_x+3, bridge_y+6, cz, "x", 5)
+		blueprints.place(vm, area, data, mid_x + 6, bridge_y + 6, cz,
+			"endcity/bridge7", 0)
+		blueprints.place(vm, area, data, mid_x + 12, bridge_y + 6, cz + 8,
+			"endcity/ship", 0)
 	end
 end
 
@@ -1572,9 +1342,13 @@ core.register_on_feature_placement(function(vm, hits)
 			modified = true
 
 		elseif hit.zone == "nether_fortress" then
-			-- Only place on netherrack surface (solid nether ground)
+			-- Any solid nether surface (MC fortresses span all nether
+			-- biomes); the old netherrack-only gate silently dropped the
+			-- fortress in soul-sand/crimson regions.
 			local surf_idx = area:index(hit.x, hit.y, hit.z)
-			if data[surf_idx] == c_netherrack then
+			local surf = data[surf_idx]
+			if surf == c_netherrack or surf == c_soulsand
+					or surf == c_soul_soil or surf == c_crimson_nylium then
 				place_nether_fortress(vm, area, data, hit.x, hit.y, hit.z, hit.seed)
 				modified = true
 			end
@@ -1707,14 +1481,18 @@ core.register_on_feature_placement(function(vm, hits)
 
 		elseif hit.zone == "bastion_remnant" then
 			local surf_idx = area:index(hit.x, hit.y, hit.z)
-			if data[surf_idx] == c_netherrack then
+			local surf = data[surf_idx]
+			if surf == c_netherrack or surf == c_soulsand
+					or surf == c_soul_soil or surf == c_crimson_nylium then
 				place_bastion_remnant(vm, area, data, hit.x, hit.y, hit.z, hit.seed)
 				modified = true
 			end
 
 		elseif hit.zone == "nether_fossil" then
 			local surf_idx = area:index(hit.x, hit.y, hit.z)
-			if data[surf_idx] == c_netherrack then
+			local surf = data[surf_idx]
+			if surf == c_netherrack or surf == c_soulsand
+					or surf == c_soul_soil or surf == c_crimson_nylium then
 				blueprints.place(vm, area, data, hit.x, hit.y, hit.z, "nether_fossil")
 				modified = true
 			end

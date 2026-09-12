@@ -535,4 +535,190 @@ blueprints.register("nether_fossil", {
 	},
 })
 
+----------------------------------------------------------------------
+-- Phase 3: composite-structure PIECES. The fortress and end city are
+-- assembled procedurally (arm growth, PRNG endpoint choice) from these
+-- reusable pieces, matching Minecraft's piece-based generation.
+----------------------------------------------------------------------
+
+-- Nether fortress palette
+local FORTRESS = {
+	N = "mcl_nether:nether_brick",
+	F = "mcl_fences:nether_brick_fence",
+	L = "mcl_nether:nether_lava_source",
+	G = "mcl_nether:glowstone",
+	S = "mcl_mobspawners:spawner",
+	W = "mcl_nether:nether_wart",
+	D = "mcl_nether:soul_sand",
+	C = "mcl_chests:chest",
+	[" "] = "air",
+	["."] = nil,
+}
+
+-- Hub room: 7×7, floor/ceiling/walls, doorways on all four faces,
+-- lava well in the middle, glowstone lighting.
+blueprints.register("fortress/hub", {
+	palette = FORTRESS,
+	layers = {
+		{y=6, rows={
+			"NNNNNNN",
+			"NNGNNNN",
+			"NNNNNNN",
+			"NNNGNNN",
+			"NNNNNNN",
+			"NNNNNGN",
+			"NNNNNNN"}},
+		{y=5, rows={
+			"NNNNNNN","N.....N","N.....N","N.....N","N.....N","N.....N","NNNNNNN"}},
+		{y=4, rows={
+			"NNNNNNN","N.....N","N.....N","N.....N","N.....N","N.....N","NNNNNNN"}},
+		{y=3, rows={
+			"NNNNNNN","N.....N","N.....N","N.....N","N.....N","N.....N","NNNNNNN"}},
+		{y=2, rows={
+			"NN   NN","N.....N","       ","       ","       ","N.....N","NN   NN"}},
+		{y=1, rows={
+			"NN   NN","N.....N","  LLL  ","  LLL  ","  LLL  ","N.....N","NN   NN"}},
+		{y=0, rows={
+			"NNNNNNN","NNNNNNN","NNNNNNN","NNNNNNN","NNNNNNN","NNNNNNN","NNNNNNN"}},
+	},
+})
+
+-- Corridor segment: 5 wide, 4 long, runs along +X at rotation 0
+-- (90° rotates it to run along Z). Open ends so segments tile.
+blueprints.register("fortress/corridor", {
+	palette = FORTRESS,
+	layers = {
+		{y=4, rows={"NNNN","NNNN","NNNN","NNNN","NNNN"}},
+		{y=3, rows={"NNNN","    ","    ","    ","NNNN"}},
+		{y=2, rows={"NNNN","    ","    ","    ","NNNN"}},
+		{y=1, rows={"NNNN","    ","    ","    ","NNNN"}},
+		{y=0, rows={"NNNN","NNNN","NNNN","NNNN","NNNN"}},
+	},
+})
+
+-- Blaze platform: 11×11 open-air fenced platform, blaze spawner.
+blueprints.register("fortress/blaze_platform", {
+	palette = FORTRESS,
+	layers = {
+		{y=6, rows={
+			"N.........N","...........","...........","...........","...........",".....G.....","...........","...........","...........","...........","N.........N"}},
+		{y=5, rows={
+			"F.........F","           ","           ","           ","           ","           ","           ","           ","           ","           ","F.........F"}},
+		{y=4, rows={
+			"F.........F","           ","           ","           ","           ","           ","           ","           ","           ","           ","F.........F"}},
+		{y=3, rows={
+			"F.........F","           ","           ","           ","           ","           ","           ","           ","           ","           ","F.........F"}},
+		{y=2, rows={
+			"F.........F","           ","           ","           ","           ","           ","           ","           ","           ","           ","F.........F"}},
+		{y=1, rows={
+			"F.........F","           ","           ","           ","           ","     S     ","           ","           ","           ","           ","F.........F"}},
+		{y=0, rows={
+			"NNNNNNNNNNN","NNNNNNNNNNN","NNNNNNNNNNN","NNNNNNNNNNN","NNNNNNNNNNN","NNNNNNNNNNN","NNNNNNNNNNN","NNNNNNNNNNN","NNNNNNNNNNN","NNNNNNNNNNN","NNNNNNNNNNN"}},
+	},
+})
+
+-- Wart garden: soul sand bed with nether wart, nether brick border.
+blueprints.register("fortress/wart_garden", {
+	palette = FORTRESS,
+	layers = {
+		{y=1, rows={
+			".........","..WWWWW..","..WWWWW..","..WWWWW..","..WWWWW..","..WWWWW..",".........",".........","........."}},
+		{y=0, rows={
+			"NNNNNNNNN","NDDDDDDDN","NDDDDDDDN","NDDDDDDDN","NDDDDDDDN","NDDDDDDDN","NDDDDDDDN","NDDDDDDDN","NNNNNNNNN"}},
+	},
+})
+
+-- Dead-end alcove: small platform, loot chest, glowstone.
+blueprints.register("fortress/dead_end", {
+	palette = FORTRESS,
+	layers = {
+		{y=3, rows={".....",".....","..G..",".....","....."}},
+		{y=1, rows={".....",".....","..C..",".....","....."}},
+		{y=0, rows={"NNNNN","NNNNN","NNNNN","NNNNN","NNNNN"}},
+	},
+})
+
+-- End city palette
+local ENDCITY = {
+	E = "mcl_end:end_stone",
+	P = "mcl_end:purpur_block",
+	R = "mcl_end:purpur_pillar",
+	r = "mcl_end:end_rod",
+	C = "mcl_chests:chest",
+	O = "mcl_core:obsidian",
+	[" "] = "air",
+	["."] = nil,
+}
+
+-- Base platform: 11×11 double-thick end stone.
+blueprints.register("endcity/base", {
+	palette = ENDCITY,
+	layers = {
+		{y=0,  rows={"EEEEEEEEEEE","EEEEEEEEEEE","EEEEEEEEEEE","EEEEEEEEEEE","EEEEEEEEEEE","EEEEEEEEEEE","EEEEEEEEEEE","EEEEEEEEEEE","EEEEEEEEEEE","EEEEEEEEEEE","EEEEEEEEEEE"}},
+		{y=-1, rows={"EEEEEEEEEEE","EEEEEEEEEEE","EEEEEEEEEEE","EEEEEEEEEEE","EEEEEEEEEEE","EEEEEEEEEEE","EEEEEEEEEEE","EEEEEEEEEEE","EEEEEEEEEEE","EEEEEEEEEEE","EEEEEEEEEEE"}},
+	},
+})
+
+-- Base tower: 5×5, 9 tall, two floors, stair hole, chest, south doorway,
+-- end rods on the roof corners.
+blueprints.register("endcity/tower9", {
+	palette = ENDCITY,
+	layers = {
+		{y=10, rows={"r...r",".....",".....",".....","r...r"}},
+		{y=9, rows={"PPPPP","PPPPP","PPPPP","PPPPP","PPPPP"}},
+		{y=8, rows={"PPPPP","P...P","P.C.P","P...P","PPPPP"}},
+		{y=7, rows={"PPPPP","P...P","P...P","P...P","PPPPP"}},
+		{y=6, rows={"PPPPP","P...P","P...P","P...P","PPPPP"}},
+		{y=5, rows={"PPPPP","P...P","P   P","P...P","PPPPP"}},
+		{y=4, rows={"PPPPP","PPPPP","PP.PP","PPPPP","PPPPP"}},
+		{y=3, rows={"PPPPP","P...P","P...P","P...P","PPPPP"}},
+		{y=2, rows={"PPPPP","P...P","P...P","P...P","PP.PP"}},
+		{y=1, rows={"PPPPP","PRPRP","P...P","PRPRP","PP.PP"}},
+		{y=0, rows={"PPPPP","PPPPP","PPPPP","PPPPP","PPPPP"}},
+	},
+})
+
+-- Mid/top tower: 5×5, 7 tall, single doorway (rotate to face the bridge).
+blueprints.register("endcity/tower7", {
+	palette = ENDCITY,
+	layers = {
+		{y=8, rows={"r...r",".....",".....",".....","r...r"}},
+		{y=7, rows={"PPPPP","PPPPP","PPPPP","PPPPP","PPPPP"}},
+		{y=6, rows={"PPPPP","P...P","P.C.P","P...P","PPPPP"}},
+		{y=5, rows={"PPPPP","P...P","P...P","P...P","PPPPP"}},
+		{y=4, rows={"PPPPP","P...P","P...P","P...P","PPPPP"}},
+		{y=3, rows={"PPPPP","P...P","P...P","P...P","PPPPP"}},
+		{y=2, rows={"PPPPP","PRPRP","P...P","PRPRP","PP.PP"}},
+		{y=1, rows={"PPPPP","PRPRP","P...P","PRPRP","PP.PP"}},
+		{y=0, rows={"PPPPP","PPPPP","PPPPP","PPPPP","PPPPP"}},
+	},
+})
+
+-- Bridge segment: 7 long, 3 wide, end rod in the middle. Runs +X at
+-- rotation 0; 90° rotates it to run along Z.
+blueprints.register("endcity/bridge7", {
+	palette = ENDCITY,
+	layers = {
+		{y=1, rows={"...r...","       ","       ","       ","       ","       ","       "}},
+		{y=0, rows={"PPP","PPP","PPP","PPP","PPP","PPP","PPP"}},
+	},
+})
+
+-- End ship: 7×7 hull, mast, elytra chest between obsidian posts.
+blueprints.register("endcity/ship", {
+	palette = ENDCITY,
+	layers = {
+		{y=9, rows={"       ","       ","...r...","       ","       ","       ","       "}},
+		{y=8, rows={"       ","       ","...R...","       ","       ","       ","       "}},
+		{y=7, rows={"       ","       ","...R...","       ","       ","       ","       "}},
+		{y=6, rows={"       ","       ","...R...","       ","       ","       ","       "}},
+		{y=5, rows={"       ","       ","...R...","       ","       ","       ","       "}},
+		{y=4, rows={"PPPPPPP","PPPPPPP","PPPPPPP","PPPRPPP","PPPPPPP","PPPPPPP","PPPPPPP"}},
+		{y=3, rows={"PPPPPPP","P     P","P     P","r     r","P     P","P     P","PPPPPPP"}},
+		{y=2, rows={"PPPPPPP","P     P","P     P","P  R  P","P     P","P     P","PPPPPPP"}},
+		{y=1, rows={"PPPPPPP","P OCO P","P     P","P  R  P","P     P","P     P","PPPPPPP"}},
+		{y=0, rows={"PPPPPPP","PPPPPPP","PPPPPPP","PPPPPPP","PPPPPPP","PPPPPPP","PPPPPPP"}},
+	},
+})
+
 return blueprints

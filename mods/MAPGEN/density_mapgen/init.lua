@@ -65,15 +65,27 @@ reg_biome("taiga", {
 	node_stone = "mcl_core:stone",
 	points = { temperature = -0.3, humidity = 0.5 },
 })
+-- Snowy tundra via surface rules: snow caps flat ground, dirt for three
+-- cells below, steep slopes shed the snow and show bare ground (fill).
 reg_biome("snowy_tundra", {
-	node_top = "mcl_core:snowblock", node_filler = "mcl_core:dirt",
 	node_stone = "mcl_core:stone",
 	points = { temperature = -0.7, humidity = 0.1 },
+	depth_filler = 3,
+	surface_rules = {
+		{ block = "mcl_core:snowblock", depth_max = 0, slope = "flat" },
+		{ block = "mcl_core:dirt", depth_min = 1, depth_max = 3 },
+	},
 })
+-- Beach via surface rules: gravel where the surface is underwater,
+-- dry sand above the waterline.
 reg_biome("beach", {
-	node_top = "mcl_core:sand", node_filler = "mcl_core:sand",
 	node_stone = "mcl_core:stone",
 	points = { temperature = 0.3, humidity = 0.6 },
+	depth_filler = 2,
+	surface_rules = {
+		{ block = "mcl_core:gravel", water = "underwater", depth_max = 2 },
+		{ block = "mcl_core:sand", depth_max = 2 },
+	},
 })
 reg_biome("mountains", {
 	node_top = "mcl_core:stone", node_filler = "mcl_core:stone",
@@ -98,10 +110,42 @@ reg_biome("ocean", {
 	node_stone = "mcl_core:stone",
 	points = { temperature = 0.2, humidity = 0.5 },
 })
+-- Mesa (badlands): the surface-rules showcase. Rules own the whole stack:
+-- red sand crust on top, then elevation-banded terracotta whose edges wiggle
+-- with a band noise (two rules per band: the noise-gated one paints where the
+-- noise passes, the plain one catches the rest). Below y=26 no rule matches
+-- and the fill sandstone shows through. depth_filler widens the stack so the
+-- bands have room.
 reg_biome("mesa", {
-	node_top = "mcl_core:sand", node_filler = "mcl_core:sand",
 	node_stone = "mcl_core:sandstone",
 	points = { temperature = 1.0, humidity = -0.8 },
+	depth_filler = 24,
+	surface_rules = {
+		{ block = "mcl_core:redsand", depth_min = 0, depth_max = 0 },
+		-- Strata are DEPTH-based (relative to the surface) so they follow
+		-- the terrain regardless of regional elevation: yellow/plain crust,
+		-- orange/white mid band, red/brown deep band, plain on steep faces.
+		{ block = "mcl_colorblocks:hardened_clay_yellow",
+		  depth_min = 1, depth_max = 3,
+		  noise = { offset = 0, scale = 1, spread = {x=20, y=9, z=20},
+		            seed = 999, octaves = 2, persist = 0.55 },
+		  threshold = 0.1 },
+		{ block = "mcl_colorblocks:hardened_clay", depth_min = 1, depth_max = 3 },
+		{ block = "mcl_colorblocks:hardened_clay_orange",
+		  depth_min = 4, depth_max = 8,
+		  noise = { offset = 0, scale = 1, spread = {x=18, y=9, z=18},
+		            seed = 777, octaves = 2, persist = 0.55 },
+		  threshold = 0.15 },
+		{ block = "mcl_colorblocks:hardened_clay_white", depth_min = 4, depth_max = 8 },
+		{ block = "mcl_colorblocks:hardened_clay_red",
+		  depth_min = 9, depth_max = 16,
+		  noise = { offset = 0, scale = 1, spread = {x=22, y=9, z=22},
+		            seed = 888, octaves = 2, persist = 0.55 },
+		  threshold = 0.0 },
+		{ block = "mcl_colorblocks:hardened_clay_brown", depth_min = 9, depth_max = 16 },
+		-- Steep faces show plain terracotta regardless of band.
+		{ block = "mcl_colorblocks:hardened_clay", depth_min = 1, depth_max = -1, slope = "steep" },
+	},
 })
 reg_biome("mushroom", {
 	node_top = "mcl_core:podzol", node_filler = "mcl_core:dirt",

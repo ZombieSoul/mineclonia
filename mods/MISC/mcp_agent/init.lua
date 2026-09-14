@@ -17,6 +17,7 @@ if not http then
 end
 
 local MCP_URL   = core.settings:get("mcp_agent.url") or "http://127.0.0.1:8765"
+local BRIDGE_SECRET = core.settings:get("mcp_agent.secret") or ""
 local SERVER_ID = core.settings:get("mcp_agent.server_id") or "default"
 local POLL_TIMEOUT = 30   -- seconds; the MCP server holds open up to ~28s
 
@@ -54,6 +55,16 @@ local function handle_batch(batch)
 	end
 end
 
+-- Bridge auth: send the shared secret (if configured) so the MCP server can
+-- reject posts from anything that hasn't read the same config value.
+local function poll_headers()
+	local headers = { "Content-Type: application/json" }
+	if BRIDGE_SECRET ~= "" then
+		headers[#headers + 1] = "X-MCP-Secret: " .. BRIDGE_SECRET
+	end
+	return headers
+end
+
 local function poll()
 	-- SNAPSHOT pending_results into a local and clear the global before the fetch:
 	-- results posted during the in-flight fetch go into the NEXT batch.
@@ -64,7 +75,7 @@ local function poll()
 		method = "POST",
 		data = core.write_json({ server_id = SERVER_ID, results = snapshot }),
 		timeout = POLL_TIMEOUT,
-		extra_headers = { "Content-Type: application/json" },
+		extra_headers = poll_headers(),
 	}, function(res)
 		if res.completed and res.succeeded and res.code == 200 and res.data and res.data ~= "" then
 			local ok, batch = pcall(core.parse_json, res.data)

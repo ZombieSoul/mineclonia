@@ -249,12 +249,16 @@ minetest.register_dimension("overworld", {
 		{
 			name = "desert_well",
 			where = { type = "constant", value = 1.0 },
+			biomes = { "desert" },
+			surface_nodes = { "mcl_core:sand" },
 			per_chunk = true,
 			probability = 0.05,        -- ~5% of desert chunks get a well
 		},
 		{
 			name = "desert_temple",
 			where = { type = "constant", value = 1.0 },
+			biomes = { "desert" },
+			surface_nodes = { "mcl_core:sand" },
 			per_chunk = true,
 			chunk_grid_spacing = 7,    -- MC spacing=32 chunks / ~5 = 7 mapgen chunks
 			probability = 0.6,         -- 60% of grid-eligible chunks → ~1 per 80 chunks
@@ -269,6 +273,7 @@ minetest.register_dimension("overworld", {
 		{
 			name = "igloo",
 			where = { type = "constant", value = 1.0 },
+			surface_nodes = { "mcl_core:snowblock" },
 			per_chunk = true,
 			chunk_grid_spacing = 7,    -- MC spacing=32
 			probability = 0.4,
@@ -276,6 +281,7 @@ minetest.register_dimension("overworld", {
 		{
 			name = "shipwreck",
 			where = { type = "constant", value = 1.0 },
+			surface_nodes = { "mcl_core:sand", "mcl_core:gravel" },
 			per_chunk = true,
 			chunk_grid_spacing = 5,    -- MC spacing=24
 			probability = 0.6,
@@ -283,6 +289,7 @@ minetest.register_dimension("overworld", {
 		{
 			name = "village",
 			where = { type = "constant", value = 1.0 },
+			surface_nodes = { "mcl_core:dirt_with_grass", "mcl_core:podzol", "mcl_core:coarse_dirt" },
 			per_chunk = true,
 			chunk_grid_spacing = 3,    -- 1 eligible per 3×3 chunk area
 			probability = 0.7,         -- 70% of eligible chunks
@@ -290,6 +297,7 @@ minetest.register_dimension("overworld", {
 		{
 			name = "ocean_monument",
 			where = { type = "constant", value = 1.0 },
+			surface_nodes = { "mcl_core:sand", "mcl_core:gravel", "mcl_core:stone" },
 			per_chunk = true,
 			chunk_grid_spacing = 7,    -- MC spacing=32
 			probability = 0.4,
@@ -297,6 +305,8 @@ minetest.register_dimension("overworld", {
 		{
 			name = "jungle_temple",
 			where = { type = "constant", value = 1.0 },
+			biomes = { "jungle" },
+			surface_nodes = { "mcl_core:dirt_with_grass" },
 			per_chunk = true,
 			chunk_grid_spacing = 7,    -- MC spacing=32
 			probability = 0.5,
@@ -304,6 +314,8 @@ minetest.register_dimension("overworld", {
 		{
 			name = "swamp_hut",
 			where = { type = "constant", value = 1.0 },
+			biomes = { "swamp" },
+			surface_nodes = { "mcl_core:dirt_with_grass" },
 			per_chunk = true,
 			chunk_grid_spacing = 7,    -- MC spacing=32
 			probability = 0.5,
@@ -311,6 +323,7 @@ minetest.register_dimension("overworld", {
 		{
 			name = "pillager_outpost",
 			where = { type = "constant", value = 1.0 },
+			surface_nodes = { "mcl_core:dirt_with_grass", "mcl_core:podzol" },
 			per_chunk = true,
 			chunk_grid_spacing = 7,    -- MC spacing=32
 			probability = 0.3,
@@ -318,6 +331,7 @@ minetest.register_dimension("overworld", {
 		{
 			name = "woodland_mansion",
 			where = { type = "constant", value = 1.0 },
+			surface_nodes = { "mcl_core:dirt_with_grass" },
 			per_chunk = true,
 			chunk_grid_spacing = 16,   -- MC spacing=80
 			probability = 0.3,
@@ -325,6 +339,7 @@ minetest.register_dimension("overworld", {
 		{
 			name = "ocean_ruins",
 			where = { type = "constant", value = 1.0 },
+			surface_nodes = { "mcl_core:sand", "mcl_core:gravel" },
 			per_chunk = true,
 			chunk_grid_spacing = 4,    -- MC spacing=20
 			probability = 0.5,
@@ -332,6 +347,7 @@ minetest.register_dimension("overworld", {
 		{
 			name = "buried_treasure",
 			where = { type = "constant", value = 1.0 },
+			surface_nodes = { "mcl_core:sand", "mcl_core:gravel" },
 			per_chunk = true,
 			probability = 0.005,       -- no grid lock, MC spacing=1, but still per-chunk
 		},
@@ -563,6 +579,7 @@ minetest.register_dimension("nether", {
 		{
 			name = "nether_fortress",
 			where = { type = "constant", value = 1.0 },
+			surface_nodes = { "mcl_nether:netherrack", "mcl_nether:soul_sand", "mcl_blackstone:soul_soil", "mcl_crimson:crimson_nylium" },
 			per_chunk = true,
 			chunk_grid_spacing = 6,  -- MC spacing=27 chunks / ~5 = 6
 			probability = 0.5,       -- 50% of grid-eligible chunks
@@ -570,6 +587,7 @@ minetest.register_dimension("nether", {
 		{
 			name = "bastion_remnant",
 			where = { type = "constant", value = 1.0 },
+			surface_nodes = { "mcl_nether:netherrack", "mcl_nether:soul_sand", "mcl_blackstone:soul_soil", "mcl_crimson:crimson_nylium" },
 			per_chunk = true,
 			chunk_grid_spacing = 6,  -- MC spacing=27
 			probability = 0.4,
@@ -577,6 +595,7 @@ minetest.register_dimension("nether", {
 		{
 			name = "nether_fossil",
 			where = { type = "constant", value = 1.0 },
+			surface_nodes = { "mcl_nether:soul_sand", "mcl_blackstone:soul_soil" },
 			per_chunk = true,
 			probability = 0.03,      -- ~3% of soul-sand chunks
 		},
@@ -671,6 +690,7 @@ minetest.register_dimension("end", {
 			{
 				name = "end_city",
 				where = { type = "constant", value = 1.0 },
+				surface_nodes = { "mcl_end:end_stone" },
 				per_chunk = true,
 				chunk_grid_spacing = 4,  -- MC spacing=20 chunks / ~5 = 4
 				probability = 0.6,       -- 60% of grid-eligible end-stone chunks
@@ -684,12 +704,14 @@ minetest.register_dimension("end", {
 				-- chunk containing the main island will actually place them).
 				name = "end_spike",
 				where = { type = "constant", value = 1.0 },
+				surface_nodes = { "mcl_end:end_stone" },
 				per_chunk = true,
 				probability = 1.0,       -- Lua callback decides whether to place
 			},
 			{
 				name = "end_gateway",
 				where = { type = "constant", value = 1.0 },
+				surface_nodes = { "mcl_end:end_stone" },
 				per_chunk = true,
 				chunk_grid_spacing = 10, -- rare
 				probability = 0.4,

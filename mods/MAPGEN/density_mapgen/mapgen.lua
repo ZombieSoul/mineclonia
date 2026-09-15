@@ -1273,6 +1273,14 @@ local function place_trial_chambers(vm, area, data, cx, cy, cz)
 	set(cx,cy+1,cz,c_chest)
 end
 ----------------------------------------------------------------------
+-- Placement logging: [MGDENSITY-GATE] records each ACCEPTED structure
+-- placement, so a zone hit without a matching GATE line was rejected by its
+-- dispatch gate (biome/surface mismatch) -- visible to the tour tooling.
+local function log_place(zone, x, y, z)
+	core.log("action", ("[MGDENSITY-GATE] placed %s at (%d,%d,%d)"):format(
+		tostring(zone), x, y, z))
+end
+
 core.register_on_feature_placement(function(vm, hits)
 	-- Diagnostic: log each zone hit (emerge-thread Lua state is separate from
 	-- the server env, so tally via server.log grep [MGDENSITY-ZONE]).
@@ -1287,6 +1295,7 @@ core.register_on_feature_placement(function(vm, hits)
 	local param2_data = vm:get_param2_data()
 	local modified = false
 	local p2_modified = false
+	local placed_per_chunk = {}
 
 	-- Minimum tree spacing is now enforced in the C++ engine via
 	-- min_spacing=5 on the zone definition (deterministic grid check,
@@ -1295,6 +1304,12 @@ core.register_on_feature_placement(function(vm, hits)
 	-- overlapping trees at chunk edges.
 
 	for _, hit in ipairs(hits) do
+		-- Per-chunk zones: the C++ sends multiple candidate anchors; place
+		-- at most ONE per zone per chunk (the first whose gate passes).
+		if hit.zone ~= "trees" and placed_per_chunk[hit.zone] then
+			goto next_hit
+		end
+
 		if hit.zone == "trees" then
 			local pos = { x = hit.x, y = hit.y, z = hit.z }
 			local bdata = core.get_biome_data(pos)
@@ -1339,7 +1354,7 @@ core.register_on_feature_placement(function(vm, hits)
 			if data[surf_idx] ~= c_sand then goto next_hit end
 
 			blueprints.place(vm, area, data, hit.x, hit.y, hit.z, "desert_well")
-			modified = true
+			placed_per_chunk[hit.zone] = true log_place(hit.zone, hit.x, hit.y, hit.z) modified = true
 
 		elseif hit.zone == "nether_fortress" then
 			-- Any solid nether surface (MC fortresses span all nether
@@ -1350,7 +1365,7 @@ core.register_on_feature_placement(function(vm, hits)
 			if surf == c_netherrack or surf == c_soulsand
 					or surf == c_soul_soil or surf == c_crimson_nylium then
 				place_nether_fortress(vm, area, data, hit.x, hit.y, hit.z, hit.seed)
-				modified = true
+				placed_per_chunk[hit.zone] = true log_place(hit.zone, hit.x, hit.y, hit.z) modified = true
 			end
 
 		elseif hit.zone == "desert_temple" then
@@ -1363,7 +1378,7 @@ core.register_on_feature_placement(function(vm, hits)
 			if data[surf_idx] ~= c_sand then goto next_hit end
 
 			blueprints.place(vm, area, data, hit.x, hit.y, hit.z, "desert_temple")
-			modified = true
+			placed_per_chunk[hit.zone] = true log_place(hit.zone, hit.x, hit.y, hit.z) modified = true
 
 		elseif hit.zone == "ruined_portal" then
 			-- Ruined portals appear in any overworld biome on solid ground.
@@ -1376,20 +1391,21 @@ core.register_on_feature_placement(function(vm, hits)
 			end
 
 			blueprints.place(vm, area, data, hit.x, hit.y, hit.z, "ruined_portal")
-			modified = true
+			placed_per_chunk[hit.zone] = true log_place(hit.zone, hit.x, hit.y, hit.z) modified = true
 
 		elseif hit.zone == "igloo" then
 			local surf_idx = area:index(hit.x, hit.y, hit.z)
 			if data[surf_idx] ~= c_snowblock then goto next_hit end
 			blueprints.place(vm, area, data, hit.x, hit.y, hit.z, "igloo")
-			modified = true
+			placed_per_chunk[hit.zone] = true log_place(hit.zone, hit.x, hit.y, hit.z) modified = true
 
 		elseif hit.zone == "shipwreck" then
 			local surf_idx = area:index(hit.x, hit.y, hit.z)
 			local surf_cid = data[surf_idx]
-			if surf_cid ~= c_sand and surf_cid ~= c_water then goto next_hit end
+			if surf_cid ~= c_sand and surf_cid ~= c_gravel
+					and surf_cid ~= c_water then goto next_hit end
 			place_shipwreck(vm, area, data, hit.x, hit.y, hit.z, hit.seed)
-			modified = true
+			placed_per_chunk[hit.zone] = true log_place(hit.zone, hit.x, hit.y, hit.z) modified = true
 
 		elseif hit.zone == "village" then
 			-- Villages generate on grass, podzol, or coarse dirt (savanna).
@@ -1401,14 +1417,14 @@ core.register_on_feature_placement(function(vm, hits)
 			end
 			place_village(vm, area, data, hit.x, hit.y, hit.z, hit.seed, param2_data)
 			p2_modified = true
-			modified = true
+			placed_per_chunk[hit.zone] = true log_place(hit.zone, hit.x, hit.y, hit.z) modified = true
 
 		elseif hit.zone == "end_city" then
 			-- End cities only place on end stone surface
 			local surf_idx = area:index(hit.x, hit.y, hit.z)
 			if data[surf_idx] ~= c_end_stone then goto next_hit end
 			place_end_city(vm, area, data, hit.x, hit.y, hit.z, hit.seed)
-			modified = true
+			placed_per_chunk[hit.zone] = true log_place(hit.zone, hit.x, hit.y, hit.z) modified = true
 
 		elseif hit.zone == "end_spike" then
 			-- End spikes are a one-shot global feature: 10 fixed obsidian
@@ -1421,13 +1437,13 @@ core.register_on_feature_placement(function(vm, hits)
 			local surf_idx = area:index(hit.x, hit.y, hit.z)
 			if data[surf_idx] ~= c_end_stone then goto next_hit end
 			place_end_spike(vm, area, data, 0, hit.y, 0)
-			modified = true
+			placed_per_chunk[hit.zone] = true log_place(hit.zone, hit.x, hit.y, hit.z) modified = true
 
 		elseif hit.zone == "end_gateway" then
 			local surf_idx = area:index(hit.x, hit.y, hit.z)
 			if data[surf_idx] ~= c_end_stone then goto next_hit end
 			place_end_gateway(vm, area, data, hit.x, hit.y, hit.z)
-			modified = true
+			placed_per_chunk[hit.zone] = true log_place(hit.zone, hit.x, hit.y, hit.z) modified = true
 
 		elseif hit.zone == "ocean_monument" then
 			-- Ocean monuments place on sand underwater (ocean floor)
@@ -1435,48 +1451,48 @@ core.register_on_feature_placement(function(vm, hits)
 			local surf_cid = data[surf_idx]
 			if surf_cid == c_sand then
 				place_ocean_monument(vm, area, data, hit.x, hit.y, hit.z)
-				modified = true
+				placed_per_chunk[hit.zone] = true log_place(hit.zone, hit.x, hit.y, hit.z) modified = true
 			end
 
 		elseif hit.zone == "jungle_temple" then
 			local surf_idx = area:index(hit.x, hit.y, hit.z)
 			if data[surf_idx] ~= c_grass then goto next_hit end
 			place_jungle_temple(vm, area, data, hit.x, hit.y, hit.z)
-			modified = true
+			placed_per_chunk[hit.zone] = true log_place(hit.zone, hit.x, hit.y, hit.z) modified = true
 
 		elseif hit.zone == "swamp_hut" then
 			local surf_idx = area:index(hit.x, hit.y, hit.z)
 			if data[surf_idx] == c_water or data[surf_idx] == c_grass then
 				blueprints.place(vm, area, data, hit.x, hit.y, hit.z, "swamp_hut")
-				modified = true
+				placed_per_chunk[hit.zone] = true log_place(hit.zone, hit.x, hit.y, hit.z) modified = true
 			end
 
 		elseif hit.zone == "pillager_outpost" then
 			local surf_idx = area:index(hit.x, hit.y, hit.z)
 			if data[surf_idx] == c_grass or data[surf_idx] == c_podzol then
 				place_pillager_outpost(vm, area, data, hit.x, hit.y, hit.z, hit.seed)
-				modified = true
+				placed_per_chunk[hit.zone] = true log_place(hit.zone, hit.x, hit.y, hit.z) modified = true
 			end
 
 		elseif hit.zone == "woodland_mansion" then
 			local surf_idx = area:index(hit.x, hit.y, hit.z)
 			if data[surf_idx] == c_grass then
 				place_woodland_mansion(vm, area, data, hit.x, hit.y, hit.z, hit.seed)
-				modified = true
+				placed_per_chunk[hit.zone] = true log_place(hit.zone, hit.x, hit.y, hit.z) modified = true
 			end
 
 		elseif hit.zone == "ocean_ruins" then
 			local surf_idx = area:index(hit.x, hit.y, hit.z)
-			if data[surf_idx] == c_sand then
+			if data[surf_idx] == c_sand or data[surf_idx] == c_gravel then
 				place_ocean_ruins(vm, area, data, hit.x, hit.y, hit.z)
-				modified = true
+				placed_per_chunk[hit.zone] = true log_place(hit.zone, hit.x, hit.y, hit.z) modified = true
 			end
 
 		elseif hit.zone == "buried_treasure" then
 			local surf_idx = area:index(hit.x, hit.y, hit.z)
-			if data[surf_idx] == c_sand then
+			if data[surf_idx] == c_sand or data[surf_idx] == c_gravel then
 				blueprints.place(vm, area, data, hit.x, hit.y, hit.z, "buried_treasure")
-				modified = true
+				placed_per_chunk[hit.zone] = true log_place(hit.zone, hit.x, hit.y, hit.z) modified = true
 			end
 
 		elseif hit.zone == "bastion_remnant" then
@@ -1485,7 +1501,7 @@ core.register_on_feature_placement(function(vm, hits)
 			if surf == c_netherrack or surf == c_soulsand
 					or surf == c_soul_soil or surf == c_crimson_nylium then
 				place_bastion_remnant(vm, area, data, hit.x, hit.y, hit.z, hit.seed)
-				modified = true
+				placed_per_chunk[hit.zone] = true log_place(hit.zone, hit.x, hit.y, hit.z) modified = true
 			end
 
 		elseif hit.zone == "nether_fossil" then
@@ -1494,7 +1510,7 @@ core.register_on_feature_placement(function(vm, hits)
 			if surf == c_netherrack or surf == c_soulsand
 					or surf == c_soul_soil or surf == c_crimson_nylium then
 				blueprints.place(vm, area, data, hit.x, hit.y, hit.z, "nether_fossil")
-				modified = true
+				placed_per_chunk[hit.zone] = true log_place(hit.zone, hit.x, hit.y, hit.z) modified = true
 			end
 		end
 		::next_hit::

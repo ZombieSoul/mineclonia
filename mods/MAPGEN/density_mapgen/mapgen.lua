@@ -587,14 +587,17 @@ local function place_village(vm, area, data, cx, cy, cz, seed, p2data)
 
 	-- Building layout: each building placed from a blueprint with
 	-- random rotation for variety.
+	-- Buildings sit within anchor +/- 13 so footprints stay inside the
+	-- vmanip margin (+-16) even at 7-wide; anchors near the chunk edge
+	-- would otherwise clip the outer buildings silently.
 	local buildings = {
-		{dx=-16, dz=-12, name="village/small_house_1"},
-		{dx=-14, dz= 10, name="village/medium_house"},
-		{dx=  2, dz=-16, name="village/butcher_shop"},
-		{dx= 16, dz=-10, name="village/weaponsmith"},
-		{dx= 14, dz= 12, name="village/medium_house"},
-		{dx= -2, dz= 16, name="village/library"},
-		{dx= -16, dz=  0, name="village/small_house_2"},
+		{dx=-12, dz=-9,  name="village/small_house_1"},
+		{dx=-11, dz= 8,  name="village/medium_house"},
+		{dx=  2, dz=-12, name="village/butcher_shop"},
+		{dx= 12, dz=-8,  name="village/weaponsmith"},
+		{dx= 11, dz= 9,  name="village/medium_house"},
+		{dx= -2, dz= 12, name="village/library"},
+		{dx= -12, dz= 0,  name="village/small_house_2"},
 	}
 	for _, b in ipairs(buildings) do
 		local rot = ({0, 90, 180, 270})[pr:next(1, 4)]

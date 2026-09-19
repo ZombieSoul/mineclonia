@@ -967,6 +967,9 @@ minetest.register_decoration({
 -- Huge mushrooms: forest (rare, adds Minecraft-like variety)
 local mcl_mushrooms_modpath = core.get_modpath("mcl_mushrooms")
 if mcl_mushrooms_modpath then
+	-- NOTE: no random rotation - the schematic bakes directional cap-variant
+	-- nodes (faces encoded in the node name); rotating positions without
+	-- rotating the face bits puts the porous interior texture on the outside.
 	minetest.register_decoration({
 		deco_type = "schematic",
 		schematic = mcl_mushrooms_modpath .. "/schematics/mcl_mushrooms_huge_red.mts",
@@ -974,7 +977,6 @@ if mcl_mushrooms_modpath then
 		biomes = {"forest"},
 		fill_ratio = 0.002,
 		flags = "place_center_x, place_center_z",
-		rotation = "random",
 	})
 end
 

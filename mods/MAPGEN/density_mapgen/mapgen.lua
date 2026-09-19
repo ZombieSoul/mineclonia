@@ -1569,6 +1569,7 @@ core.register_on_generated(function(genvm, minp, maxp, blockseed)
 			end
 		end
 		if cy then
+			core.log("action", ("[MGDENSITY-RARE] placed stronghold at (%d,%d,%d)"):format(cx, cy, cz))
 			place_stronghold(vm, area, data, cx, cy, cz)
 			modified = true
 		end
@@ -1586,6 +1587,7 @@ core.register_on_generated(function(genvm, minp, maxp, blockseed)
 			end
 		end
 		if cy then
+			core.log("action", ("[MGDENSITY-RARE] placed mineshaft at (%d,%d,%d)"):format(cx, cy, cz))
 			place_mineshaft(vm, area, data, cx, cy, cz)
 			modified = true
 		end
@@ -1603,6 +1605,7 @@ core.register_on_generated(function(genvm, minp, maxp, blockseed)
 			end
 		end
 		if cy then
+			core.log("action", ("[MGDENSITY-RARE] placed ancient_city at (%d,%d,%d)"):format(cx, cy, cz))
 			place_ancient_city(vm, area, data, cx, cy, cz, blockseed)
 			modified = true
 		end
@@ -1620,6 +1623,7 @@ core.register_on_generated(function(genvm, minp, maxp, blockseed)
 			end
 		end
 		if cy then
+			core.log("action", ("[MGDENSITY-RARE] placed fossil at (%d,%d,%d)"):format(cx, cy, cz))
 			place_fossil(vm, area, data, cx, cy, cz)
 			modified = true
 		end
@@ -1652,6 +1656,7 @@ core.register_on_generated(function(genvm, minp, maxp, blockseed)
 			end
 		end
 		if cy then
+			core.log("action", ("[MGDENSITY-RARE] placed trial_chambers at (%d,%d,%d)"):format(cx, cy, cz))
 			place_trial_chambers(vm, area, data, cx, cy, cz)
 			modified = true
 		end

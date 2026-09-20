@@ -304,10 +304,11 @@ blueprints.register("village/weaponsmith", {
 			"...C...",  -- chimney
 			"vvvvvvv",
 		}},
-		-- Y=3: upper walls
+		-- Y=3: upper walls; C above the forge lava caps it so the fire ABM
+		-- can't ignite the building on chunk load
 		{y=3, rows={
 			"LCWCWCL",
-			".......",
+			"LCWCWCL",
 			"LCWCWCL",
 		}},
 		-- Y=2: walls + door + furnaces + grindstone + forge

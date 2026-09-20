@@ -1,0 +1,160 @@
+{
+ "small_house_1": {
+  "widths": [
+   5,
+   7
+  ],
+  "y_levels": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "total_blocks": 109,
+  "blocks": {
+   "mcl_trees:wood_oak": 73,
+   "mcl_stairs:stair_oak": 16,
+   "mcl_trees:tree_oak": 14,
+   "mcl_panes:pane_natural": 3,
+   "mcl_torches:torch": 1,
+   "mcl_beds:bed_white_bottom": 1,
+   "mcl_beds:bed_white_top": 1
+  }
+ },
+ "small_house_2": {
+  "widths": [
+   5,
+   7
+  ],
+  "y_levels": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "total_blocks": 109,
+  "blocks": {
+   "mcl_trees:wood_oak": 73,
+   "mcl_stairs:stair_oak": 16,
+   "mcl_trees:tree_oak": 14,
+   "mcl_panes:pane_natural": 2,
+   "mcl_books:bookshelf": 1,
+   "mcl_beds:bed_white_bottom": 1,
+   "mcl_beds:bed_white_top": 1,
+   "mcl_torches:torch": 1
+  }
+ },
+ "medium_house": {
+  "widths": [
+   7,
+   9
+  ],
+  "y_levels": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "total_blocks": 222,
+  "blocks": {
+   "mcl_trees:wood_oak": 153,
+   "mcl_stairs:stair_oak": 24,
+   "mcl_trees:tree_oak": 36,
+   "mcl_panes:pane_natural": 5,
+   "mcl_books:bookshelf": 1,
+   "mcl_core:stone_smooth": 1,
+   "mcl_torches:torch": 1,
+   "mcl_beds:bed_white_bottom": 1
+  }
+ },
+ "butcher_shop": {
+  "widths": [
+   5,
+   6,
+   7
+  ],
+  "y_levels": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "total_blocks": 119,
+  "blocks": {
+   "mcl_walls:cobble": 6,
+   "mcl_stairs:stair_oak": 12,
+   "mcl_core:cobble": 79,
+   "mcl_trees:tree_oak": 16,
+   "mcl_smoker:smoker": 2,
+   "mcl_panes:pane_natural": 1,
+   "mcl_core:stone_smooth": 1,
+   "mcl_chests:chest": 1,
+   "mcl_torches:torch": 1
+  }
+ },
+ "library": {
+  "widths": [
+   5,
+   7
+  ],
+  "y_levels": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "total_blocks": 121,
+  "blocks": {
+   "mcl_trees:wood_oak": 78,
+   "mcl_stairs:stair_oak": 14,
+   "mcl_trees:tree_oak": 20,
+   "mcl_panes:pane_natural": 2,
+   "mcl_books:bookshelf": 4,
+   "mcl_lectern:lectern": 1,
+   "mcl_chests:chest": 1,
+   "mcl_torches:torch": 1
+  }
+ },
+ "weaponsmith": {
+  "widths": [
+   5,
+   6,
+   7
+  ],
+  "y_levels": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "total_blocks": 101,
+  "blocks": {
+   "mcl_walls:cobble": 3,
+   "mcl_stairs:stair_oak": 12,
+   "mcl_core:cobble": 66,
+   "mcl_core:stone_smooth": 2,
+   "mcl_trees:tree_oak": 12,
+   "mcl_furnaces:furnace": 1,
+   "mcl_grindstone:grindstone": 1,
+   "mcl_core:lava_source": 1,
+   "mcl_chests:chest": 2,
+   "mcl_torches:torch": 1
+  }
+ }
+}

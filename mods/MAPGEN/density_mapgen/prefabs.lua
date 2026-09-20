@@ -34,7 +34,8 @@ local VILLAGE = {
 	W = "mcl_panes:pane_natural",   -- glass pane windows
 	F = "mcl_fences:oak_fence",     -- fence (table leg, railing)
 	T = "mcl_torches:torch",         -- torch
-	B = "mcl_beds:bed_white_bottom", -- bed (white)
+	B = "mcl_beds:bed_white_bottom", -- bed (bottom)
+	D = "mcl_beds:bed_white_top",    -- bed (top) (white)
 	H = "mcl_farming:hay_block",     -- hay bale
 	X = "mcl_chests:chest",          -- chest
 	G = "mcl_furnaces:furnace",      -- furnace
@@ -61,12 +62,12 @@ local VILLAGE = {
 blueprints.register("village/small_house_1", {
 	palette = VILLAGE,
 	layers = {
-		-- Y=6: roof peak
-		{y=6, rows={
+		-- Y=5: roof ridge
+		{y=5, rows={
 			"..PPP..",
 		}},
-		-- Y=5: roof ring (directional stairs facing outward)
-		{y=5, rows={
+		-- Y=4: gable roof (stairs ring + plank fill)
+		{y=4, rows={
 			".^^^^^.",
 			"<PPPPP>",
 			"<PPPPP>",
@@ -75,48 +76,46 @@ blueprints.register("village/small_house_1", {
 		}},
 		-- Y=3: upper walls + windows
 		{y=3, rows={
-			"LCWCWCL",
-			".......",
-			"LCWCWCL",
+			"LPLPL",
+			"P.W.P",
+			"P.T.P",
+			"P.W.P",
+			"LPLPL",
 		}},
-		-- Y=2: lower walls + door + window + interior
+		-- Y=2: walls + windows + door top
 		{y=2, rows={
-			"LCWCWCL",
-			"...T...",  -- torch on back wall
-			"LC.. CL",  -- door gap in front
+			"LPLPL",
+			"P...P",
+			"P...P",
+			"P.W.P",
+			"PL.P.",
 		}},
-		-- Y=1: interior floor level
+		-- Y=1: walls + bed + torch
 		{y=1, rows={
-			".......",
-			"..B....",  -- bed
-			".......",
+			"LPLPL",
+			"P.BDP",
+			"P...P",
+			"P...P",
+			"PL.P.",
 		}},
-		-- Y=0: floor
+		-- Y=0: plank floor
 		{y=0, rows={
-			"PPPPPPP",
-			"PPPPPPP",
-			"PPPPPPP",
+			"PPPPP",
+			"PPPPP",
+			"PPPPP",
+			"PPPPP",
+			"PPPPP",
 		}},
 	},
 })
 
--- Small House 2: 5×5, planks upper, terracotta-like variant.
--- Uses same shape but different palette to look distinct.
 blueprints.register("village/small_house_2", {
-	palette = {
-		L = "mcl_trees:tree_oak",
-		C = "mcl_core:cobble",
-		P = "mcl_trees:wood_oak",
-		S = "mcl_stairs:stair_oak",
-		W = "mcl_panes:pane_natural",
-		T = "mcl_torches:torch",
-		B = "mcl_farming:hay_block",  -- yellow bed surrogate (hay = yellow tint)
-		[" "] = "air",
-		["."] = nil,
-	},
+	palette = VILLAGE,
 	layers = {
-		{y=6, rows={"..PPP.."}},
 		{y=5, rows={
+			"..PPP..",
+		}},
+		{y=4, rows={
 			".^^^^^.",
 			"<PPPPP>",
 			"<PPPPP>",
@@ -124,71 +123,99 @@ blueprints.register("village/small_house_2", {
 			".vvvvv.",
 		}},
 		{y=3, rows={
-			"LPWCWPL",
-			".......",
-			"LPWCWPL",
+			"LPLPL",
+			"P.W.P",
+			"P...P",
+			"P.W.P",
+			"LPLPL",
 		}},
 		{y=2, rows={
-			"LPWCWPL",
-			"...T...",
-			"LP.. PL",
+			"LPLPL",
+			"P.R.P",
+			"P...P",
+			"P...P",
+			"PL.P.",
 		}},
 		{y=1, rows={
-			".......",
-			"..B....",
-			".......",
+			"LPLPL",
+			"P.BDP",
+			"P...P",
+			"P.T.P",
+			"PL.P.",
 		}},
 		{y=0, rows={
-			"PPPPPPP",
-			"PPPPPPP",
-			"PPPPPPP",
+			"PPPPP",
+			"PPPPP",
+			"PPPPP",
+			"PPPPP",
+			"PPPPP",
 		}},
 	},
 })
 
--- Medium House: 7×5, gable roof, 2 beds, table, chimney.
--- Gable runs along X axis (roof rows are Z-lines).
 blueprints.register("village/medium_house", {
 	palette = VILLAGE,
 	layers = {
-		-- Y=6: gable roof peak
+		-- Y=7: ridge
+		{y=7, rows={
+			"...PPP...",
+		}},
+		-- Y=6: gable
 		{y=6, rows={
-			"PPPPPPP",
-			"PPPPPPP",
-			"PPPPPPP",
+			".^^^^^^^.",
+			"<PPPPPPP>",
+			"<PPPPPPP>",
+			"<PPPPPPP>",
+			"<PPPPPPP>",
+			"<PPPPPPP>",
+			".vvvvvvv.",
 		}},
-		-- Y=5: gable slopes (north face ^, south face v)
+		-- Y=5: upper walls + windows
 		{y=5, rows={
-			"^^^^^^^",
-			".......",
-			"vvvvvvv",
+			"LPLPLPL",
+			"P.W.W.P",
+			"P.....P",
+			"P.W.W.P",
+			"LPLPLPL",
 		}},
-		-- Y=4: upper wall + chimney
+		-- Y=4: loft floor + railing
 		{y=4, rows={
-			"LPWCWCL",
-			".......",
-			"LPWCWCL",
+			"LPLPLPL",
+			"PPPPPPP",
+			"P.....P",
+			"PP.P.PP",
+			"LPLPLPL",
 		}},
-		-- Y=3: mid wall + windows
+		-- Y=3: ground walls + windows
 		{y=3, rows={
-			"LCWCWCL",
-			"...T...",
-			"LCWCWCL",
+			"LPLPLPL",
+			"P.....P",
+			"P.W...P",
+			"P.....P",
+			"LPLPLPL",
 		}},
-		-- Y=2: lower wall + door
+		-- Y=2: walls + door top + furniture
 		{y=2, rows={
-			"LCWCWCL",
-			".......",
-			"LC.. CL",
+			"LPLPLPL",
+			"P.R.N.P",
+			"P.....P",
+			"P.T...P",
+			"PL...PL",
 		}},
-		-- Y=1: interior (2 beds + table)
+		-- Y=1: walls + door + bed
 		{y=1, rows={
-			".B...B.",  -- beds on either side
-			"...F...",  -- table leg
-			".......",
+			"LPLPLPL",
+			"P.....P",
+			"P..B..P",
+			"P.....P",
+			"PL...PL",
 		}},
-		-- Y=0: floor
+		-- Y=0: plank floor
 		{y=0, rows={
+			"PPPPPPP",
+			"PPPPPPP",
+			"PPPPPPP",
+			"PPPPPPP",
 			"PPPPPPP",
 			"PPPPPPP",
 			"PPPPPPP",
@@ -196,147 +223,151 @@ blueprints.register("village/medium_house", {
 	},
 })
 
--- Butcher Shop: 5×3, smoker, counter, fenced yard with hay.
 blueprints.register("village/butcher_shop", {
 	palette = VILLAGE,
 	layers = {
-		-- Y=5: chimney cap
+		{y=6, rows={
+			"..QQQ..",
+		}},
 		{y=5, rows={
-			"...Q...",
+			".^^^^^.",
+			"<CQQQC>",
+			".vvvvv.",
 		}},
-		-- Y=4: gable roof
 		{y=4, rows={
-			"^^^^^^^",
-			"...C...",  -- chimney through roof
-			"vvvvvvv",
+			"LCCCCL",
+			"C...C",
+			"C.M.C",
+			"C...C",
+			"LCCCCL",
 		}},
-		-- Y=3: upper walls
 		{y=3, rows={
-			"LCWCWCL",
-			".......",
-			"LCWCWCL",
+			"LCCCCL",
+			"C.W.C",
+			"C...C",
+			"C...C",
+			"LCCCCL",
 		}},
-		-- Y=2: walls + door + window
 		{y=2, rows={
-			"LCWCWCL",
-			"..M.N..",  -- smoker + stone counter
-			"LC.. CL",  -- door
+			"LCCCCL",
+			"C.N.C",
+			"C.M.C",
+			"C...C",
+			"LC.CL",
 		}},
-		-- Y=1: interior floor
 		{y=1, rows={
-			".......",
-			".......",
-			".......",
+			"LCCCCL",
+			"C.X.C",
+			"C.T.C",
+			"C...C",
+			"LC.CL",
 		}},
-		-- Y=0: floor
 		{y=0, rows={
-			"PPPPPPP",
-			"PPPPPPP",
-			"PPPPPPP",
+			"CCCCC",
+			"CCCCC",
+			"CCCCC",
+			"CCCCC",
+			"CCCCC",
 		}},
 	},
 })
 
--- Library: 5×3, 2 floors, bookshelves, lectern, balcony.
 blueprints.register("village/library", {
 	palette = VILLAGE,
 	layers = {
-		-- Y=7: gable peak
-		{y=7, rows={
-			"PPPPP",
-		}},
-		-- Y=6: gable slopes
 		{y=6, rows={
-			"^^^^^",
-			".....",
-			"vvvvv",
+			"..PPP..",
 		}},
-		-- Y=5: upper floor walls + window + railing
 		{y=5, rows={
-			"LPWCPL",
-			"...F..",  -- balcony railing
-			"LPWCPL",
+			".^^^^^.",
+			"<PPPPP>",
+			"<PPPPP>",
+			".vvvvv.",
 		}},
-		-- Y=4: second floor (bookshelves + chest)
 		{y=4, rows={
-			"PPPPPP",
-			"PRXXRP",  -- bookshelves + chest
-			"PPPPPP",
+			"LPLPL",
+			"P.W.P",
+			"P...P",
+			"P.W.P",
+			"LPLPL",
 		}},
-		-- Y=3: upper ground floor walls
 		{y=3, rows={
-			"LCWCCL",
-			".......",
-			"LCWCCL",
+			"LPLPL",
+			"P.R.P",
+			"P.E.P",
+			"P.R.P",
+			"LPLPL",
 		}},
-		-- Y=2: walls + door + bookshelves
 		{y=2, rows={
-			"LCRCCL",
-			"..E...",  -- lectern
-			"LC.. CL",  -- door
+			"LPLPL",
+			"P.R.P",
+			"P...P",
+			"P.R.P",
+			"PL.P.",
 		}},
-		-- Y=1: ground floor interior (bookshelves along walls)
 		{y=1, rows={
-			".RRRR.",
-			"R....R",
-			".RRRR.",
+			"LPLPL",
+			"P.X.P",
+			"P.T.P",
+			"P...P",
+			"PL.P.",
 		}},
-		-- Y=0: floor
 		{y=0, rows={
-			"PPPPPP",
-			"PPPPPP",
-			"PPPPPP",
+			"PPPPP",
+			"PPPPP",
+			"PPPPP",
+			"PPPPP",
+			"PPPPP",
 		}},
 	},
 })
 
--- Weaponsmith: 5×3, furnaces, grindstone, lava forge, chimney.
 blueprints.register("village/weaponsmith", {
 	palette = VILLAGE,
 	layers = {
-		-- Y=5: chimney cap
 		{y=5, rows={
-			"...Q...",
+			"..QQQ..",
 		}},
-		-- Y=4: gable roof
 		{y=4, rows={
-			"^^^^^^^",
-			"...C...",  -- chimney
-			"vvvvvvv",
+			".^^^^^.",
+			"<CCCNC>",
+			".vvvvv.",
 		}},
-		-- Y=3: upper walls; C above the forge lava caps it so the fire ABM
-		-- can't ignite the building on chunk load
 		{y=3, rows={
-			"LCWCWCL",
-			"LCWCWCL",
-			"LCWCWCL",
+			"LCCCCL",
+			"C...C",
+			"C.G.C",
+			"C...C",
+			"LCCCCL",
 		}},
-		-- Y=2: walls + door + furnaces + grindstone + forge
+		-- Y=2: forge row - lava is CAPPED by the smooth stone at y3 above it
+		-- (open air above lava lets mcl_fire ignite the oak walls and the
+		-- whole village burns down)
 		{y=2, rows={
-			"LCWCWCL",
-			"GVK.NX.",  -- lava, grindstone, counter, chest
-			"LC.. CL",  -- door
+			"LCCCCL",
+			"C.K.C",
+			"C.V.X",
+			"C.N.C",
+			"LC.CL",
 		}},
-		-- Y=1: interior
 		{y=1, rows={
-			".......",
-			".......",
-			".......",
+			"LCCCCL",
+			"C.X.C",
+			"C.T.C",
+			"C...C",
+			"LC.CL",
 		}},
-		-- Y=0: floor (cobble — forge building)
 		{y=0, rows={
-			"CCCCCCC",
-			"CCCCCCC",
-			"CCCCCCC",
+			"CCCCC",
+			"CCCCC",
+			"CCCCC",
+			"CCCCC",
+			"CCCCC",
 		}},
 	},
 })
 
-----------------------------------------------------------------------
--- Village Utilities (well, lamp post, meeting point)
-----------------------------------------------------------------------
 
--- Village well: 3×3 cobble structure with water center
 blueprints.register("village/well", {
 	palette = VILLAGE,
 	layers = {

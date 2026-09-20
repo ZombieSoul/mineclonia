@@ -43,7 +43,6 @@ local VILLAGE = {
 	K = "mcl_grindstone:grindstone", -- grindstone
 	R = "mcl_books:bookshelf",       -- bookshelf
 	E = "mcl_lectern:lectern",       -- lectern
-	V = "mcl_core:lava_source",      -- lava (forge)
 	N = "mcl_core:stone_smooth",     -- smooth stone (counter)
 	O = "mcl_core:stonebrick",       -- stone bricks
 	Q = "mcl_walls:cobble",          -- cobblestone wall (chimney cap)
@@ -340,13 +339,14 @@ blueprints.register("village/weaponsmith", {
 			"C...C",
 			"LCCCCL",
 		}},
-		-- Y=2: forge row - lava is CAPPED by the smooth stone at y3 above it
-		-- (open air above lava lets mcl_fire ignite the oak walls and the
-		-- whole village burns down)
+		-- Y=2: forge row. No lava: under the wooden roof, mcl_fire's
+		-- lava-ignition ABM lights the oak stairs/walls through any air
+		-- within 2 blocks, and the whole village burns down. Furnace keeps
+		-- the smithy functional.
 		{y=2, rows={
 			"LCCCCL",
 			"C.K.C",
-			"C.V.X",
+			"C.G.X",
 			"C.N.C",
 			"LC.CL",
 		}},

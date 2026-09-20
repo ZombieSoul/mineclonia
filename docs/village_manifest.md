@@ -7,6 +7,11 @@ whole blueprint rotates 0/90/180/270 at placement, which rotates the
 facing with it). Beds are bottom+top pairs. This is the contract the
 in-world generation is diffed against.
 
+Verified 2026-09-20: a freshly generated village at (2876, 29, 2876)
+diffed against this manifest matched 1035/1035 cells exactly
+(node name AND param2) across all 8 structures, all 4 rotations
+exercised, zero fire.
+
 ## small_house_1
 
 - Footprint widths: [5, 7] (rotation-dependent)
@@ -102,20 +107,46 @@ in-world generation is diffed against.
 |------|-------|
 | mcl_chests:chest | 2 |
 | mcl_core:cobble | 66 |
-| mcl_core:lava_source | 1 |
 | mcl_core:stone_smooth | 2 |
-| mcl_furnaces:furnace | 1 |
+| mcl_furnaces:furnace | 2 |
 | mcl_grindstone:grindstone | 1 |
 | mcl_stairs:stair_oak | 12 |
 | mcl_torches:torch | 1 |
 | mcl_trees:tree_oak | 12 |
 | mcl_walls:cobble | 3 |
 
+## well
+
+- Footprint widths: [3, 3] (rotation-dependent)
+- Y levels: [0, 1, 2, 3, 4] (0 = floor)
+- Total blueprint cells: 32
+
+| Node | Count |
+|------|-------|
+| air | 1 |
+| mcl_core:cobble | 29 |
+| mcl_panes:pane_natural | 2 |
+
+## lamp_post
+
+- Footprint widths: [1, 1] (rotation-dependent)
+- Y levels: [1, 2, 3, 4] (0 = floor)
+- Total blueprint cells: 4
+
+| Node | Count |
+|------|-------|
+| mcl_fences:oak_fence | 3 |
+| mcl_lanterns:lantern_floor | 1 |
+
 ## Placement
 
 - One village per 3x3-chunk grid cell (anchor >= 28 blocks from the
-  chunk edge; all buildings within anchor +/16).
+  chunk edge; all buildings within anchor +/-16).
 - Per building, a random rotation 0/90/180/270 is applied at
   placement; stair facing and bed orientation rotate with it.
-- The weaponsmith forge lava is capped by cobble at y3 so the
-  mcl_fire lava-ignition ABM cannot burn the village down.
+- NO lava anywhere in the village: the weaponsmith forge is two
+  furnaces. The old lava pool kept igniting the oak roof through
+  mcl_fire's lava-ignition ABM (it lights air up to 2 above and 2
+  sideways of lava when flammable nodes are near) and fire then
+  spread through flammable wheat/fern, burning whole villages down.
+

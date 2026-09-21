@@ -980,6 +980,119 @@ if mcl_mushrooms_modpath then
 	})
 end
 
+----------------------------------------------------------------------
+-- Tier-1 surface decorations from Mineclonia's own mcl_structures
+-- schematics (WTFPL/CC community content, no Mojang assets):
+--   * coral reefs x5 species x2 shapes (warm ocean floor)
+--   * ice spikes (snowy tundra, patchy via the upstream noise)
+--   * mossy boulders (taiga, small 3x as likely as large)
+-- Placement rules mirror upstream mcl_biomes/mcl_structures
+-- registrations, adapted to our biome set. Coral fans/pieces use
+-- meshoptions param2 (not orientation), so rotation="random" is safe;
+-- all template air cells are prob-0 never-place, so nothing carves
+-- water or terrain.
+----------------------------------------------------------------------
+local dm_modpath = core.get_modpath("density_mapgen")
+
+-- Coral reefs: ocean floor (sand/gravel), y <= -10, patchy noise
+local coral_noise = {
+	offset = -0.0085,
+	scale = 0.002,
+	spread = {x = 25, y = 120, z = 25},
+	seed = 235,
+	octaves = 5,
+	persist = 1.8,
+	lacunarity = 3.5,
+	flags = "absvalue",
+}
+local coral_species = {"brain", "horn", "bubble", "tube", "fire"}
+for _, sp in ipairs(coral_species) do
+	for variant = 1, 2 do
+		minetest.register_decoration({
+			deco_type = "schematic",
+			schematic = dm_modpath .. "/schematics/mcl_structures_coral_"
+				.. sp .. "_" .. variant .. ".mts",
+			place_on = {"mcl_core:sand", "mcl_core:gravel", "mcl_core:dirt"},
+			fill_ratio = 0.002,
+			biomes = {"ocean"},
+			y_min = -62,
+			y_max = -10,
+			rotation = "random",
+			flags = "place_center_x, place_center_z, force_placement",
+		})
+	end
+end
+
+-- Ice spikes: snowy tundra, clustered by noise
+minetest.register_decoration({
+	deco_type = "schematic",
+	schematic = dm_modpath .. "/schematics/mcl_structures_ice_spike_large.mts",
+	place_on = {"mcl_core:snowblock"},
+	noise_params = {
+		offset = 0.002,
+		scale = 0.001,
+		spread = {x = 250, y = 250, z = 250},
+		seed = 48539,
+		octaves = 4,
+		persist = 0.7,
+	},
+	biomes = {"snowy_tundra"},
+	y_min = 4,
+	rotation = "random",
+	flags = "place_center_x, place_center_z",
+})
+minetest.register_decoration({
+	deco_type = "schematic",
+	schematic = dm_modpath .. "/schematics/mcl_structures_ice_spike_small.mts",
+	place_on = {"mcl_core:snowblock"},
+	noise_params = {
+		offset = 0.005,
+		scale = 0.001,
+		spread = {x = 250, y = 250, z = 250},
+		seed = 48539,
+		octaves = 4,
+		persist = 0.7,
+	},
+	biomes = {"snowy_tundra"},
+	y_min = 4,
+	rotation = "random",
+	flags = "place_center_x, place_center_z",
+})
+
+-- Mossy boulders: taiga (podzol), small 3x as likely as large
+minetest.register_decoration({
+	deco_type = "schematic",
+	schematic = dm_modpath .. "/schematics/mcl_structures_boulder.mts",
+	place_on = {"mcl_core:podzol", "mcl_core:dirt", "mcl_core:coarse_dirt"},
+	noise_params = {
+		offset = 0.00005,
+		scale = 0.001,
+		spread = {x = 300, y = 300, z = 300},
+		seed = 775703,
+		octaves = 4,
+		persist = 0.63,
+	},
+	biomes = {"taiga"},
+	y_min = 1,
+	flags = "place_center_x, place_center_z",
+})
+minetest.register_decoration({
+	deco_type = "schematic",
+	schematic = dm_modpath .. "/schematics/mcl_structures_boulder_small.mts",
+	place_on = {"mcl_core:podzol", "mcl_core:dirt", "mcl_core:coarse_dirt"},
+	noise_params = {
+		offset = 0.00015,
+		scale = 0.001,
+		spread = {x = 300, y = 300, z = 300},
+		seed = 775704,
+		octaves = 4,
+		persist = 0.63,
+	},
+	biomes = {"taiga"},
+	y_min = 1,
+	flags = "place_center_x, place_center_z",
+})
+
 -- Register the mapgen-env script for feature placement callback
 -- (trees, structures, etc. via register_on_feature_placement)
 local modpath = core.get_modpath(core.get_current_modname())

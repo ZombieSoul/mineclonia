@@ -48,8 +48,10 @@ local CONTENT_IGNORE = core.CONTENT_IGNORE
 -- Resolve a palette (char → nodename or {name=, param2=}) into
 -- (char → {cid=content_id, param2=number}).
 -- Entries can be:
---   "nodename"         — places node with param2=0
---   {name="...", p2=N} — places node with param2=N (for stairs, beds, etc.)
+--   "nodename"         — orientation-agnostic; param2 untouched
+--   {name="...", p2=N} — DIRECTIONAL: param2 always written and rotated
+--                        with the blueprint (facedir by default;
+--                        rot="wallmounted" for wall torches)
 --   "air"              — CONTENT_AIR
 --   nil                — skip marker (don't touch existing blocks)
 local function resolve_palette(palette)
@@ -67,7 +69,8 @@ local function resolve_palette(palette)
 						.. tostring(entry) .. "' in palette, skipping")
 					resolved[char] = nil
 				else
-					resolved[char] = {cid = cid, p2 = 0}
+					-- p2 stays nil: string entries never touch param2
+					resolved[char] = {cid = cid}
 				end
 			end
 		elseif type(entry) == "table" then
@@ -77,7 +80,10 @@ local function resolve_palette(palette)
 					.. tostring(entry.name) .. "' in palette, skipping")
 				resolved[char] = nil
 			else
-				resolved[char] = {cid = cid, p2 = entry.p2 or 0}
+				-- p2 kept as nil for table entries WITHOUT a p2 field
+				-- (non-directional tables), else the explicit value.
+				resolved[char] = {cid = cid, p2 = entry.p2,
+					rot = entry.rot}
 			end
 		end
 	end
@@ -155,16 +161,30 @@ local function rotate_rows(rows, degrees)
 end
 
 -- Rotate a facedir param2 value by the same rotation as the blueprint.
--- Luanti facedir: 0=north(-Z), 1=east(+X), 2=south(+Z), 3=west(-X).
--- A 90° CW world rotation maps: north→east→south→west→north, i.e.
--- 0→1→2→3→0.
+-- Engine truth (core.dir_to_facedir): 0=south(+Z), 1=east(+X),
+-- 2=north(-Z), 3=west(-X); 20+n = upside-down stairs facing n.
+-- A 90° CW world rotation (as rotate_90 performs) maps a facing vector
+-- (x,z)->(-z,x): north→east→south→west, i.e. 2→1→0→3 -- the facedir
+-- index DECREASES by one per step.
 local function rotate_facedir(p2, rotation)
 	if rotation == 0 then return p2 end
 	local steps = math.floor(rotation / 90)
 	if p2 >= 20 then
-		return 20 + ((p2 - 20 + steps) % 4)
+		return 20 + ((p2 - 20 + 4 - steps) % 4)
 	end
-	return (p2 + steps) % 4
+	return (p2 + 4 - steps) % 4
+end
+
+-- Rotate a wallmounted param2 (wall torches): the torch's pointing
+-- direction rotates with the blueprint. wallmounted: 2=+X, 3=-X,
+-- 4=+Z, 5=-Z (0/1 = up/down, unchanged).
+local WM_ROT_CW = {[2] = 4, [4] = 3, [3] = 5, [5] = 2}
+local function rotate_wallmounted(p2, rotation)
+	local steps = math.floor((rotation or 0) / 90) % 4
+	for _ = 1, steps do
+		p2 = WM_ROT_CW[p2] or p2
+	end
+	return p2
 end
 
 -- Place a blueprint at (x, ground_y, z). Centered on (x, z).
@@ -202,8 +222,19 @@ function blueprints.place(vm, area, data, x, ground_y, z, bp, rotation, param2_d
 					if area:containsp({x=world_x, y=ly, z=world_z}) then
 						local idx = area:index(world_x, ly, world_z)
 						data[idx] = entry.cid
-						if param2_data and entry.p2 ~= 0 then
-							param2_data[idx] = rotate_facedir(entry.p2, rotation)
+						-- Table entries are directional: param2 is always
+						-- written and rotates with the blueprint (a p2=0
+						-- facing still rotates -- south at rot 180 becomes
+						-- north). String entries are orientation-agnostic
+						-- and never touch param2.
+						if param2_data and entry.p2 ~= nil then
+							if entry.rot == "wallmounted" then
+								param2_data[idx] =
+									rotate_wallmounted(entry.p2, rotation)
+							else
+								param2_data[idx] =
+									rotate_facedir(entry.p2, rotation)
+							end
 						end
 					end
 				end

@@ -585,36 +585,30 @@ local function place_village(vm, area, data, cx, cy, cz, seed, p2data)
 	local fill = make_fill(area, data)
 	local pr = PseudoRandom((seed or 0) % 1000000)
 
-	-- Building layout: each building placed from a blueprint with
-	-- random rotation for variety.
-	-- Buildings sit within anchor +/- 13 so footprints stay inside the
-	-- vmanip margin (+-16) even at 7-wide; anchors near the chunk edge
-	-- would otherwise clip the outer buildings silently.
+	-- Building layout: MC-exact blueprints converted from the real
+	-- plains_village .nbt structures, so footprints are the true MC sizes
+	-- (library 11x17, medium house 13x11, ...). Offsets are chosen so
+	-- no two footprints overlap and every write stays within anchor
+	-- +/-25 (the C++ anchor scan keeps anchors >= 28 from the emerged
+	-- area edge, so nothing clips).
 	local buildings = {
-		{dx=-12, dz=-9,  name="village/small_house_1"},
-		{dx=-11, dz= 8,  name="village/medium_house"},
-		{dx=  2, dz=-12, name="village/butcher_shop"},
-		{dx= 12, dz=-8,  name="village/weaponsmith"},
-		{dx= 11, dz= 9,  name="village/medium_house"},
-		{dx= -2, dz= 12, name="village/library"},
-		{dx= -12, dz= 0,  name="village/small_house_2"},
+		{dx=-14, dz=-14, name="village/small_house_1"},  -- 7x7
+		{dx= 14, dz=-13, name="village/small_house_2"},  -- 7x7
+		{dx=-16, dz= 12, name="village/medium_house"},   -- 13x11
+		{dx= 10, dz= 16, name="village/butcher_shop"},   -- 11x12
+		{dx= 19, dz= -1, name="village/library"},        -- 11x17
+		{dx=  0, dz=-16, name="village/weaponsmith"},    -- 9x11
 	}
 	for _, b in ipairs(buildings) do
 		local rot = ({0, 90, 180, 270})[pr:next(1, 4)]
 		blueprints.place(vm, area, data, cx + b.dx, cy, cz + b.dz, b.name, rot, p2data)
 	end
 
-	-- Meeting point: bell on cobble pillar
-	fill(cx-2, cy, cz-2, cx+2, cy, cz+2, c_grass_path)
-	set(cx, cy+1, cz, c_cobble)
-	set(cx, cy+2, cz, c_cobble)
-	set(cx, cy+3, cz, c_bell ~= core.CONTENT_IGNORE and c_bell or c_lantern)
+	-- Meeting point: MC fountain (9x9, includes the bell + water)
+	blueprints.place(vm, area, data, cx, cy, cz, "village/well", 0, p2data)
 
-	-- Well (offset from center)
-	blueprints.place(vm, area, data, cx + 8, cy, cz - 4, "village/well", 0, p2data)
-
-	-- Farm (offset corner, away from buildings)
-	local fx, fz = cx - 14, cz + 16
+	-- Farm (south of the fountain, clear of all footprints)
+	local fx, fz = cx, cz + 16
 	local fw = 4
 	fill(fx-fw, cy, fz-fw, fx+fw, cy, fz+fw, c_grass_path)
 	for row = -fw+1, fw-1, 2 do

@@ -585,19 +585,18 @@ local function place_village(vm, area, data, cx, cy, cz, seed, p2data)
 	local fill = make_fill(area, data)
 	local pr = PseudoRandom((seed or 0) % 1000000)
 
-	-- Building layout: MC-exact blueprints converted from the real
-	-- plains_village .nbt structures, so footprints are the true MC sizes
-	-- (library 11x17, medium house 13x11, ...). Offsets are chosen so
-	-- no two footprints overlap and every write stays within anchor
-	-- +/-25 (the C++ anchor scan keeps anchors >= 28 from the emerged
-	-- area edge, so nothing clips).
+	-- Building layout: blueprints converted from Mineclonia's own
+	-- mcl_villages .mts schematics (license-clean, authored for this
+	-- engine). Offsets are chosen so no two footprints overlap and every
+	-- write stays within anchor +/-26 (the C++ anchor scan keeps anchors
+	-- >= 28 from the emerged-area edge, so nothing clips).
 	local buildings = {
-		{dx=-14, dz=-14, name="village/small_house_1"},  -- 7x7
-		{dx= 14, dz=-13, name="village/small_house_2"},  -- 7x7
-		{dx=-16, dz= 12, name="village/medium_house"},   -- 13x11
-		{dx= 10, dz= 16, name="village/butcher_shop"},   -- 11x12
-		{dx= 19, dz= -1, name="village/library"},        -- 11x17
-		{dx=  0, dz=-16, name="village/weaponsmith"},    -- 9x11
+		{dx=-14, dz=-14, name="village/small_house_1"},  -- 9x8
+		{dx= 14, dz=-13, name="village/small_house_2"},  -- 11x8
+		{dx=-16, dz= 12, name="village/medium_house"},   -- 11x13
+		{dx= 10, dz= 16, name="village/butcher_shop"},   -- 8x14
+		{dx= 17, dz= -1, name="village/library"},        -- 14x14
+		{dx=  0, dz=-16, name="village/weaponsmith"},    -- 11x9
 	}
 	for _, b in ipairs(buildings) do
 		local rot = ({0, 90, 180, 270})[pr:next(1, 4)]

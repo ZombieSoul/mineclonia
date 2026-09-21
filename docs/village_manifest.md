@@ -1,209 +1,266 @@
 # Village Building Manifest
 
-The village/* blueprints in prefabs.lua are CONVERTED FROM THE REAL
-Minecraft 1.21.4 structure files
-(`data/minecraft/structure/village/plains/*.nbt` from the vanilla client),
-so every block, stair facing (facedir = direction of ascent), bed
-direction (facedir points foot -> head), chest/furnace/smoker/grindstone/
-lectern front, and wall torch (wallmounted) matches Minecraft exactly.
-Per building: footprint, per-node block counts, Y levels.
+The village/* blueprints in prefabs.lua are CONVERTED FROM MINECLONIA'S
+OWN `mcl_villages` schematics (upstream
+`mods/MAPGEN/mcl_villages/schematics/new_villages/*.mts`), the same
+community-authored, freely licensed (WTFPL / CC) content our port
+already ships under — NOT from Mojang's game files. Node names and
+param2 are engine-native, so facings, corner stairs (inner/outer
+variants), doors (with hinge variants), lanterns and wall
+connection-variants carry over exactly as Mineclonia renders them.
 
 Verified 2026-09-21: a freshly generated village at (2876, 29, 2876)
-diffed cell-for-cell against these blueprints: 3028/3039 exact
-(node name AND param2) across 11 structures at rotations 0/90/180/270.
-The 11 differing cells are engine behaviors, not geometry errors:
-6 = village path-carving turning lawn dirt into grass_path, 3 = grass
-dying under roof overhangs (ABM), 2 = chest-node name alias. Zero
-param2 mismatches. Fire = 0 after a 4-minute ABM soak (the village
-contains NO lava; the weaponsmith forge lava is replaced, see below).
+diffed cell-for-cell against these blueprints: 1670/1672 exact
+(node name AND param2) across 11 structures at rotations 0/90/180/270,
+ZERO param2 mismatches. The 2 differing cells are the pressure-plate
+name alias (`mesecons_pressureplates:` in the schematic, canonical
+`mcl_pressureplates:` here; same node). Fire = 0 (the village contains
+no lava).
 
 ## small_house_1
 
-- MC source: `plains_small_house_1.nbt`
-- Footprint: 7x7 (rotation swaps width/depth)
+- Mineclonia schematic: `new_villages/house_1_bed.mts`
+- Footprint: 9x8 (rotation swaps width/depth)
 - Y levels: [0, 1, 2, 3, 4, 5, 6] (0 = floor)
-- Total blueprint cells: 184
+- Total blueprint cells: 142
 
 | Node | Count |
 |------|-------|
-| air | 35 |
-| mcl_beds:bed_white_bottom | 1 |
-| mcl_beds:bed_white_top | 1 |
-| mcl_core:cobble | 43 |
-| mcl_panes:pane_natural | 3 |
-| mcl_stairs:stair_oak | 49 |
+| mcl_beds:bed_red_bottom | 1 |
+| mcl_beds:bed_red_top | 1 |
+| mcl_core:cobble | 38 |
+| mcl_core:glass | 4 |
+| mcl_core:stonebrickcarved | 1 |
+| mcl_doors:door_oak_b_1 | 1 |
+| mcl_doors:door_oak_t_1 | 1 |
+| mcl_flowerpots:flower_pot_oxeye_daisy | 1 |
+| mcl_stairs:slab_cobble | 2 |
+| mcl_stairs:slab_oak | 19 |
+| mcl_stairs:slab_oak_top | 3 |
+| mcl_stairs:stair_cobble | 7 |
+| mcl_stairs:stair_cobble_outer | 2 |
+| mcl_stairs:stair_oak | 2 |
+| mcl_torches:torch | 2 |
 | mcl_torches:torch_wall | 3 |
-| mcl_trees:stripped_oak | 16 |
-| mcl_trees:wood_oak | 33 |
+| mcl_trees:tree_oak | 12 |
+| mcl_trees:wood_oak | 42 |
 
 ## small_house_2
 
-- MC source: `plains_small_house_2.nbt`
-- Footprint: 7x7 (rotation swaps width/depth)
+- Mineclonia schematic: `new_villages/house_2_bed.mts`
+- Footprint: 11x8 (rotation swaps width/depth)
 - Y levels: [0, 1, 2, 3, 4, 5, 6] (0 = floor)
-- Total blueprint cells: 183
+- Total blueprint cells: 206
 
 | Node | Count |
 |------|-------|
-| air | 33 |
-| mcl_beds:bed_yellow_bottom | 1 |
-| mcl_beds:bed_yellow_top | 1 |
-| mcl_colorblocks:hardened_clay_white | 31 |
-| mcl_core:cobble | 12 |
-| mcl_panes:pane_natural | 3 |
-| mcl_stairs:stair_oak | 2 |
-| mcl_torches:torch_wall | 2 |
-| mcl_trees:stripped_oak | 16 |
-| mcl_trees:wood_oak | 82 |
+| mcl_beds:bed_pink_bottom | 1 |
+| mcl_beds:bed_pink_top | 1 |
+| mcl_beds:bed_red_bottom | 1 |
+| mcl_beds:bed_red_top | 1 |
+| mcl_core:cobble | 58 |
+| mcl_core:glass | 6 |
+| mcl_core:stonebrickcarved | 1 |
+| mcl_doors:door_oak_b_2 | 1 |
+| mcl_doors:door_oak_t_2 | 1 |
+| mcl_flowerpots:flower_pot_blue_orchid | 3 |
+| mcl_stairs:slab_oak_top | 30 |
+| mcl_stairs:slab_stone_top | 1 |
+| mcl_stairs:stair_cobble | 9 |
+| mcl_stairs:stair_cobble_outer | 2 |
+| mcl_torches:torch | 2 |
+| mcl_torches:torch_wall | 3 |
+| mcl_trees:tree_oak | 41 |
+| mcl_trees:wood_oak | 42 |
+| mcl_walls:cobble_12 | 1 |
+| mcl_walls:cobble_6 | 1 |
 
 ## medium_house
 
-- MC source: `plains_medium_house_1.nbt`
-- Footprint: 13x11 (rotation swaps width/depth)
-- Y levels: [0, 1, 2, 3, 4, 5, 6, 7] (0 = floor)
-- Total blueprint cells: 701
+- Mineclonia schematic: `new_villages/house_4_bed.mts`
+- Footprint: 11x13 (rotation swaps width/depth)
+- Y levels: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] (0 = floor)
+- Total blueprint cells: 390
 
 | Node | Count |
 |------|-------|
-| air | 180 |
-| mcl_beds:bed_white_bottom | 2 |
-| mcl_beds:bed_white_top | 2 |
-| mcl_core:cobble | 93 |
-| mcl_core:dirt | 90 |
-| mcl_core:dirt_with_grass | 1 |
-| mcl_fences:oak_fence | 4 |
-| mcl_panes:pane_natural | 10 |
-| mcl_stairs:stair_oak | 121 |
-| mcl_torches:torch_wall | 6 |
-| mcl_trees:stripped_oak | 24 |
-| mcl_trees:tree_oak | 12 |
-| mcl_trees:wood_oak | 156 |
+| mcl_armor_stand:armor_stand | 1 |
+| mcl_beds:bed_brown_bottom | 1 |
+| mcl_beds:bed_brown_top | 1 |
+| mcl_beds:bed_lime_bottom | 1 |
+| mcl_beds:bed_lime_top | 1 |
+| mcl_beds:bed_red_bottom | 1 |
+| mcl_beds:bed_red_top | 1 |
+| mcl_beds:bed_white_bottom | 1 |
+| mcl_beds:bed_white_top | 1 |
+| mcl_books:bookshelf | 1 |
+| mcl_chests:chest_small | 1 |
+| mcl_core:andesite_smooth | 34 |
+| mcl_core:cobble | 159 |
+| mcl_core:glass | 32 |
+| mcl_core:stonebrick | 8 |
+| mcl_core:stonebrickcarved | 1 |
+| mcl_crafting_table:crafting_table | 1 |
+| mcl_doors:door_oak_b_1 | 1 |
+| mcl_doors:door_oak_t_1 | 1 |
+| mcl_lanterns:lantern_ceiling | 2 |
+| mcl_lanterns:lantern_floor | 1 |
+| mcl_stairs:slab_oak_top | 29 |
+| mcl_stairs:stair_andesite_smooth | 14 |
+| mcl_stairs:stair_andesite_smooth_outer | 2 |
+| mcl_stairs:stair_oak | 23 |
+| mcl_stairs:stair_oak_outer | 8 |
+| mcl_torches:torch | 4 |
+| mcl_torches:torch_wall | 4 |
+| mcl_trees:wood_oak | 55 |
 
 ## butcher_shop
 
-- MC source: `plains_butcher_shop_1.nbt`
-- Footprint: 11x12 (rotation swaps width/depth)
-- Y levels: [0, 1, 2, 3, 4, 5, 6, 7] (0 = floor)
-- Total blueprint cells: 428
+- Mineclonia schematic: `new_villages/butcher.mts`
+- Footprint: 8x14 (rotation swaps width/depth)
+- Y levels: [0, 1, 2, 3, 4, 5, 6, 7, 8] (0 = floor)
+- Total blueprint cells: 217
 
 | Node | Count |
 |------|-------|
-| air | 91 |
-| mcl_core:cobble | 62 |
-| mcl_core:dirt | 2 |
-| mcl_core:dirt_with_grass | 16 |
-| mcl_farming:hay_block | 2 |
-| mcl_fences:oak_fence | 16 |
-| mcl_flowerpots:flower_pot_dandelion | 1 |
-| mcl_panes:pane_natural | 6 |
+| mcl_core:cobble | 70 |
+| mcl_core:ladder | 5 |
+| mcl_core:stonebrickcarved | 1 |
+| mcl_doors:door_oak_b_1 | 1 |
+| mcl_doors:door_oak_t_1 | 1 |
+| mcl_doors:trapdoor_oak_open | 1 |
+| mcl_fences:oak_fence | 15 |
+| mcl_fences:oak_fence_gate | 1 |
+| mcl_itemframes:frame | 7 |
+| mcl_panes:bar_flat | 14 |
+| mcl_panes:pane_natural_flat | 4 |
+| mcl_pressureplates:pressure_plate_oak_off | 1 |
 | mcl_smoker:smoker | 1 |
 | mcl_stairs:slab_stone | 11 |
-| mcl_stairs:stair_oak | 102 |
+| mcl_stairs:stair_cobble | 5 |
+| mcl_stairs:stair_cobble_outer | 2 |
+| mcl_stairs:stair_oak | 30 |
+| mcl_stairs:stair_oak_outer | 4 |
 | mcl_torches:torch | 2 |
-| mcl_torches:torch_wall | 5 |
-| mcl_trees:tree_oak | 45 |
-| mcl_trees:wood_oak | 61 |
-| mcl_walls:cobble | 5 |
+| mcl_torches:torch_wall | 4 |
+| mcl_trees:tree_oak | 4 |
+| mcl_trees:wood_oak | 33 |
 
 ## library
 
-- MC source: `plains_library_1.nbt`
-- Footprint: 11x17 (rotation swaps width/depth)
-- Y levels: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] (0 = floor)
-- Total blueprint cells: 991
+- Mineclonia schematic: `new_villages/library.mts`
+- Footprint: 14x14 (rotation swaps width/depth)
+- Y levels: [0, 1, 2, 3, 4, 5, 6] (0 = floor)
+- Total blueprint cells: 392
 
 | Node | Count |
 |------|-------|
-| air | 367 |
-| mcl_books:bookshelf | 8 |
-| mcl_core:cobble | 126 |
-| mcl_fences:oak_fence | 5 |
-| mcl_lectern:lectern | 2 |
-| mcl_panes:pane_natural | 7 |
-| mcl_stairs:stair_cobble | 6 |
-| mcl_stairs:stair_oak | 160 |
-| mcl_torches:torch_wall | 10 |
-| mcl_trees:tree_oak | 88 |
-| mcl_trees:wood_oak | 212 |
+| mcl_books:bookshelf | 20 |
+| mcl_core:cobble | 40 |
+| mcl_core:glass | 100 |
+| mcl_core:stonebrick | 61 |
+| mcl_core:stonebrickcarved | 2 |
+| mcl_doors:door_oak_b_1 | 1 |
+| mcl_doors:door_oak_t_1 | 1 |
+| mcl_fences:oak_fence | 1 |
+| mcl_flowerpots:flower_pot_blue_orchid | 2 |
+| mcl_flowerpots:flower_pot_tulip_pink | 1 |
+| mcl_flowerpots:flower_pot_tulip_red | 1 |
+| mcl_flowerpots:flower_pot_tulip_white | 1 |
+| mcl_lanterns:lantern_ceiling | 1 |
+| mcl_lanterns:lantern_floor | 3 |
+| mcl_lectern:lectern | 1 |
+| mcl_pressureplates:pressure_plate_oak_on | 1 |
+| mcl_stairs:slab_oak | 31 |
+| mcl_stairs:slab_oak_top | 3 |
+| mcl_stairs:stair_oak | 15 |
+| mcl_stairs:stair_stonebrick | 3 |
+| mcl_stairs:stair_stonebrick_outer | 2 |
+| mcl_torches:torch | 5 |
+| mcl_torches:torch_wall | 1 |
+| mcl_trees:wood_oak | 95 |
 
 ## weaponsmith
 
-- MC source: `plains_weaponsmith_1.nbt`
-- Footprint: 9x11 (rotation swaps width/depth)
-- Y levels: [0, 1, 2, 3, 4, 5, 6, 7] (0 = floor)
-- Total blueprint cells: 417
+- Mineclonia schematic: `new_villages/weaponsmith.mts`
+- Footprint: 11x9 (rotation swaps width/depth)
+- Y levels: [0, 1, 2, 3, 4, 5] (0 = floor)
+- Total blueprint cells: 227
 
 | Node | Count |
 |------|-------|
-| air | 71 |
-| mcl_chests:chest | 1 |
-| mcl_core:cobble | 162 |
-| mcl_fences:oak_fence | 7 |
-| mcl_furnaces:furnace | 2 |
+| mcl_anvils:anvil | 1 |
+| mcl_chests:chest_small | 1 |
+| mcl_colorblocks:hardened_clay | 14 |
+| mcl_core:brick_block | 29 |
+| mcl_core:cobble | 107 |
+| mcl_core:stonebrickcarved | 11 |
+| mcl_doors:door_oak_b_1 | 1 |
+| mcl_doors:door_oak_t_1 | 1 |
+| mcl_fences:oak_fence | 1 |
+| mcl_furnaces:furnace | 1 |
 | mcl_grindstone:grindstone | 1 |
-| mcl_panes:bar | 2 |
-| mcl_panes:pane_natural | 3 |
-| mcl_stairs:slab_stone | 15 |
-| mcl_stairs:stair_cobble | 2 |
-| mcl_stairs:stair_oak | 64 |
-| mcl_torches:torch | 1 |
-| mcl_torches:torch_wall | 4 |
-| mcl_trees:tree_oak | 38 |
-| mcl_trees:wood_oak | 43 |
-| mcl_walls:cobble | 1 |
+| mcl_panes:pane_natural_flat | 6 |
+| mcl_pressureplates:pressure_plate_oak_on | 1 |
+| mcl_stairs:slab_stone_double | 2 |
+| mcl_stairs:stair_cobble | 9 |
+| mcl_stairs:stair_cobble_outer | 4 |
+| mcl_stairs:stair_oak | 2 |
+| mcl_stairs:stair_oak_inner | 1 |
+| mcl_torches:torch_wall | 5 |
+| mcl_trees:tree_oak | 6 |
+| mcl_trees:wood_oak | 20 |
+| mcl_walls:cobble_0 | 2 |
+| mcl_walls:cobble_7 | 1 |
 
 ## well
 
-- MC source: `plains_fountain_01.nbt`
-- Footprint: 9x9 (rotation swaps width/depth)
-- Y levels: [0, 1, 2, 3] (0 = floor)
-- Total blueprint cells: 107
+- Mineclonia schematic: `new_villages/well.mts`
+- Footprint: 6x6 (rotation swaps width/depth)
+- Y levels: [0, 1, 2, 3, 4, 5, 6, 7] (0 = floor)
+- Total blueprint cells: 82
 
 | Node | Count |
 |------|-------|
-| mcl_bells:bell | 1 |
-| mcl_core:cobble | 39 |
-| mcl_core:grass_path | 46 |
-| mcl_core:water_source | 17 |
-| mcl_torches:torch | 4 |
+| mcl_core:gravel | 4 |
+| mcl_core:stonebrick | 40 |
+| mcl_core:water_source | 4 |
+| mcl_fences:oak_fence | 1 |
+| mcl_lanterns:lantern_ceiling | 1 |
+| mcl_stairs:slab_oak | 12 |
+| mcl_stairs:slab_oak_top | 4 |
+| mcl_walls:stonebrick_0 | 12 |
+| mcl_walls:stonebrick_15 | 4 |
 
 ## lamp_post
 
-- MC source: `plains_lamp_1.nbt`
-- Footprint: 3x3 (rotation swaps width/depth)
+- Mineclonia schematic: `new_villages/lamp_1.mts`
+- Footprint: 1x1 (rotation swaps width/depth)
 - Y levels: [0, 1, 2, 3] (0 = floor)
-- Total blueprint cells: 7
+- Total blueprint cells: 4
 
 | Node | Count |
 |------|-------|
-| mcl_fences:oak_fence | 2 |
-| mcl_torches:torch_wall | 4 |
-| mcl_trees:bark_stripped_oak | 1 |
+| mcl_fences:oak_fence | 3 |
+| mcl_lanterns:lantern_floor | 1 |
 
-## Documented deviations from Minecraft (all deliberate)
+## Documented deviations (all mechanical, no design changes)
 
-- `oak_door` cells -> air gap (blueprints place no door nodes; doors are
-  player-added, matching the old behavior).
-- Structure-boundary air and `jigsaw` cells -> skip (never carve terrain;
-  only interior air is placed).
-- Weaponsmith forge `lava` -> cobblestone basin: mcl_fire's
-  lava-ignition ABM lights any air within 2 blocks of lava that touches
-  flammable nodes, which always eventually burns a wooden village down.
-- Corner/inner roof stairs (`outer_left/outer_right/inner_*`) ->
-  straight stairs with the same facing (mineclonia corner nodes exist
-  but the MC shape->facedir mapping is not 1:1; corners only).
-- `oak_pressure_plate` -> skipped (no mineclonia node).
-- `smooth_stone_slab` -> stone slab; `iron_bars` -> `mcl_panes:bar`
-  (mineclonia's canonical name); logs always vertical grain.
+- `mcl_villages:no_paths` / `path_endpoint` cells -> skip (paths are
+  drawn by our village layout code).
+- Boundary air -> skip; only enclosed interior air is placed (flood
+  fill from the schematic border).
+- `mesecons_pressureplates:pressure_plate_oak_{on,off}` -> canonical
+  `mcl_pressureplates:` name (alias, same node).
 
 ## Placement
 
 - One village per grid cell; the C++ anchor scan keeps anchors >= 28
   blocks from the emerged-area edge, so no building is clipped.
-- Offsets (anchor-relative): fountain (0,0), small houses (+/-14,-14)
-  and (14,-13), medium house (-16,12), butcher (10,16), library (19,-1),
-  weaponsmith (0,-16); lamps at (+/-8, +/-4) posts. No footprint overlap.
+- Offsets (anchor-relative): well (0,0), small houses (-14,-14) and
+  (14,-13), medium house (-16,12), butcher (10,16), library (17,-1),
+  weaponsmith (0,-16); lamps at (+/-8, +/-4). No footprint overlap.
 - Per building, a random rotation 0/90/180/270 is applied at placement;
-  ALL directional param2 (stairs, beds, furniture fronts, wall torches)
-  rotates with it - including facings whose unrotated value is 0.
+  ALL directional param2 (stairs incl. corner variants, beds, doors,
+  lanterns, wall torches) rotates with it.
 

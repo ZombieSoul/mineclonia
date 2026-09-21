@@ -598,6 +598,37 @@ local function place_village(vm, area, data, cx, cy, cz, seed, p2data)
 		{dx= 17, dz= -1, name="village/library"},        -- 14x14
 		{dx=  0, dz=-16, name="village/weaponsmith"},    -- 11x9
 	}
+
+	-- Level each building site (Mineclonia villages build on pads): on
+	-- sloped terrain a blueprint at a fixed ground level buries its
+	-- uphill wall and floats its downhill one. Clear the footprint + a
+	-- 1-block ring above pad level, then fill any drop below it with
+	-- dirt so every building sits on solid, level ground.
+	local c_dirt = core.get_content_id("mcl_core:dirt")
+	local function flatten_site(bx, bz, name)
+		local bp = blueprints.get(name)
+		if not bp then return end
+		local hw = math.floor(bp.width / 2)
+		local hd = math.floor(bp.depth / 2)
+		for x = bx - hw - 1, bx - hw + bp.width do
+			for z = bz - hd - 1, bz - hd + bp.depth do
+				for y = cy, math.min(cy + 8, area.MaxEdge.y) do
+					set(x, y, z, core.CONTENT_AIR)
+				end
+				local y = cy - 1
+				while y > area.MinEdge.y + 1
+						and data[area:index(x, y, z)] == core.CONTENT_AIR do
+					set(x, y, z, c_dirt)
+					y = y - 1
+				end
+			end
+		end
+	end
+	for _, b in ipairs(buildings) do
+		flatten_site(cx + b.dx, cz + b.dz, b.name)
+	end
+	flatten_site(cx, cz, "village/well")
+
 	for _, b in ipairs(buildings) do
 		local rot = ({0, 90, 180, 270})[pr:next(1, 4)]
 		blueprints.place(vm, area, data, cx + b.dx, cy, cz + b.dz, b.name, rot, p2data)

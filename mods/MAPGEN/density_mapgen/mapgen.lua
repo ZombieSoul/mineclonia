@@ -637,6 +637,42 @@ local function place_village(vm, area, data, cx, cy, cz, seed, p2data)
 	-- Meeting point: MC fountain (9x9, includes the bell + water)
 	blueprints.place(vm, area, data, cx, cy, cz, "village/well", 0, p2data)
 
+	-- Vegetation sweep: tree/leaf decorations (this chunk's and, via the
+	-- margin blit, later neighbors') can poke trunks and canopy through
+	-- the buildings. Clear vegetation inside each footprint + 3.
+	local veg_cids = {}
+	for _, vn in ipairs({
+		"mcl_trees:tree_acacia", "mcl_trees:tree_jungle", "mcl_trees:tree_oak",
+		"mcl_trees:tree_birch", "mcl_trees:tree_spruce", "mcl_trees:tree_dark_oak",
+		"mcl_trees:leaves_acacia", "mcl_trees:leaves_jungle", "mcl_trees:leaves_oak",
+		"mcl_trees:leaves_birch", "mcl_trees:leaves_spruce", "mcl_trees:leaves_dark_oak",
+		"mcl_flowers:fern", "mcl_flowers:tallgrass", "mcl_core:deadbush",
+	}) do
+		local ok, cid = pcall(core.get_content_id, vn)
+		if ok and cid ~= core.CONTENT_IGNORE and cid ~= core.CONTENT_AIR then
+			veg_cids[cid] = true
+		end
+	end
+	local function veg_sweep(bx, bz, name)
+		local bp = blueprints.get(name)
+		if not bp then return end
+		local hw = math.floor(bp.width / 2) + 3
+		local hd = math.floor(bp.depth / 2) + 3
+		for x = bx - hw, bx + hw do
+			for z = bz - hd, bz + hd do
+				for y = cy + 1, math.min(cy + 11, area.MaxEdge.y) do
+					if veg_cids[data[area:index(x, y, z)]] then
+						set(x, y, z, core.CONTENT_AIR)
+					end
+				end
+			end
+		end
+	end
+	for _, b in ipairs(buildings) do
+		veg_sweep(cx + b.dx, cz + b.dz, b.name)
+	end
+	veg_sweep(cx, cz, "village/well")
+
 	-- Farm (south of the fountain, clear of all footprints)
 	local fx, fz = cx, cz + 16
 	local fw = 4
@@ -1303,6 +1339,27 @@ end
 -- Placement logging: [MGDENSITY-GATE] records each ACCEPTED structure
 -- placement, so a zone hit without a matching GATE line was rejected by its
 -- dispatch gate (biome/surface mismatch) -- visible to the tour tooling.
+-- Durable village anchors: the per-chunk-once guard (placed_per_chunk)
+-- resets every callback, and the same chunk area can emit hits more than
+-- once (partial re-emerges, neighbor-margin rescans) — without this
+-- registry those rescans placed overlapping second villages 4 blocks
+-- from the first. Single emerge thread => plain global table is safe.
+local village_anchors = _G.village_anchors or {}
+_G.village_anchors = village_anchors
+local VILLAGE_MIN_DIST = 100
+local function village_too_close(x, z)
+	for key, _ in pairs(village_anchors) do
+		local ax, az = key:match("^(%-?%d+)|(%-?%d+)$")
+		if ax then
+			local dx, dz = x - tonumber(ax), z - tonumber(az)
+			if dx * dx + dz * dz < VILLAGE_MIN_DIST * VILLAGE_MIN_DIST then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 local function log_place(zone, x, y, z)
 	core.log("action", ("[MGDENSITY-GATE] placed %s at (%d,%d,%d)"):format(
 		tostring(zone), x, y, z))
@@ -1442,8 +1499,12 @@ core.register_on_feature_placement(function(vm, hits)
 					and surf_cid ~= c_coarse_dirt then
 				goto next_hit
 			end
+			if village_too_close(hit.x, hit.z) then
+				goto next_hit -- another village placed nearby (rescan/re-emerge)
+			end
 			place_village(vm, area, data, hit.x, hit.y, hit.z, hit.seed, param2_data)
 			p2_modified = true
+			village_anchors[hit.x .. "|" .. hit.z] = true
 			placed_per_chunk[hit.zone] = true log_place(hit.zone, hit.x, hit.y, hit.z) modified = true
 
 		elseif hit.zone == "end_city" then

@@ -610,9 +610,13 @@ local function place_village(vm, area, data, cx, cy, cz, seed, p2data)
 		if not bp then return end
 		local hw = math.floor(bp.width / 2)
 		local hd = math.floor(bp.depth / 2)
-		for x = bx - hw - 1, bx - hw + bp.width do
-			for z = bz - hd - 1, bz - hd + bp.depth do
-				for y = cy, math.min(cy + 8, area.MaxEdge.y) do
+		-- +3 ring: also erases tree trunks/canopy and decoration debris
+		-- that would otherwise poke through or next to the walls (a
+		-- post-placement vegetation sweep ate the oak-log corner posts -
+		-- the houses are BUILT from those logs).
+		for x = bx - hw - 3, bx - hw + bp.width + 2 do
+			for z = bz - hd - 3, bz - hd + bp.depth + 2 do
+				for y = cy, math.min(cy + 11, area.MaxEdge.y) do
 					set(x, y, z, core.CONTENT_AIR)
 				end
 				local y = cy - 1
@@ -637,41 +641,6 @@ local function place_village(vm, area, data, cx, cy, cz, seed, p2data)
 	-- Meeting point: MC fountain (9x9, includes the bell + water)
 	blueprints.place(vm, area, data, cx, cy, cz, "village/well", 0, p2data)
 
-	-- Vegetation sweep: tree/leaf decorations (this chunk's and, via the
-	-- margin blit, later neighbors') can poke trunks and canopy through
-	-- the buildings. Clear vegetation inside each footprint + 3.
-	local veg_cids = {}
-	for _, vn in ipairs({
-		"mcl_trees:tree_acacia", "mcl_trees:tree_jungle", "mcl_trees:tree_oak",
-		"mcl_trees:tree_birch", "mcl_trees:tree_spruce", "mcl_trees:tree_dark_oak",
-		"mcl_trees:leaves_acacia", "mcl_trees:leaves_jungle", "mcl_trees:leaves_oak",
-		"mcl_trees:leaves_birch", "mcl_trees:leaves_spruce", "mcl_trees:leaves_dark_oak",
-		"mcl_flowers:fern", "mcl_flowers:tallgrass", "mcl_core:deadbush",
-	}) do
-		local ok, cid = pcall(core.get_content_id, vn)
-		if ok and cid ~= core.CONTENT_IGNORE and cid ~= core.CONTENT_AIR then
-			veg_cids[cid] = true
-		end
-	end
-	local function veg_sweep(bx, bz, name)
-		local bp = blueprints.get(name)
-		if not bp then return end
-		local hw = math.floor(bp.width / 2) + 3
-		local hd = math.floor(bp.depth / 2) + 3
-		for x = bx - hw, bx + hw do
-			for z = bz - hd, bz + hd do
-				for y = cy + 1, math.min(cy + 11, area.MaxEdge.y) do
-					if veg_cids[data[area:index(x, y, z)]] then
-						set(x, y, z, core.CONTENT_AIR)
-					end
-				end
-			end
-		end
-	end
-	for _, b in ipairs(buildings) do
-		veg_sweep(cx + b.dx, cz + b.dz, b.name)
-	end
-	veg_sweep(cx, cz, "village/well")
 
 	-- Farm (south of the fountain, clear of all footprints)
 	local fx, fz = cx, cz + 16

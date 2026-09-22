@@ -291,8 +291,8 @@ minetest.register_dimension("overworld", {
 			where = { type = "constant", value = 1.0 },
 			surface_nodes = { "mcl_core:dirt_with_grass", "mcl_core:podzol", "mcl_core:coarse_dirt" },
 			per_chunk = true,
-			chunk_grid_spacing = 5,    -- 1 eligible per 5×5 chunk area (400+ nodes
-			                           -- apart: village reach is ~26 from the anchor)
+			chunk_grid_spacing = 3,    -- proven value: villages placed reliably at
+			                           -- this spacing across both blueprint eras
 			no_water_above = true,     -- never anchor on the seabed
 			probability = 0.7,         -- 70% of eligible chunks
 		},

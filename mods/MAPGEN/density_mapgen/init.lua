@@ -297,6 +297,26 @@ minetest.register_dimension("overworld", {
 			probability = 0.7,         -- 70% of eligible chunks
 		},
 		{
+			-- Ice spikes: snowy tundra. Per-column zone (not
+			-- register_decoration) so the dispatch can keep them out of
+			-- village sites - spikes punched through village buildings.
+			name = "ice_spike",
+			where = { type = "constant", value = 1.0 },
+			surface_nodes = { "mcl_core:snowblock" },
+			biomes = { "snowy_tundra" },
+			probability = 0.006,
+			min_spacing = 9,
+		},
+		{
+			-- Mossy boulders: taiga.
+			name = "boulder",
+			where = { type = "constant", value = 1.0 },
+			surface_nodes = { "mcl_core:podzol", "mcl_core:dirt", "mcl_core:coarse_dirt" },
+			biomes = { "taiga" },
+			probability = 0.001,
+			min_spacing = 10,
+		},
+		{
 			name = "ocean_monument",
 			where = { type = "constant", value = 1.0 },
 			surface_nodes = { "mcl_core:sand", "mcl_core:gravel", "mcl_core:stone" },
@@ -1024,76 +1044,6 @@ for _, sp in ipairs(coral_species) do
 		})
 	end
 end
-
--- Ice spikes: snowy tundra, clustered by noise
-minetest.register_decoration({
-	deco_type = "schematic",
-	schematic = dm_modpath .. "/schematics/mcl_structures_ice_spike_large.mts",
-	place_on = {"mcl_core:snowblock"},
-	noise_params = {
-		offset = 0.002,
-		scale = 0.001,
-		spread = {x = 250, y = 250, z = 250},
-		seed = 48539,
-		octaves = 4,
-		persist = 0.7,
-	},
-	biomes = {"snowy_tundra"},
-	y_min = 4,
-	rotation = "random",
-	flags = "place_center_x, place_center_z",
-})
-minetest.register_decoration({
-	deco_type = "schematic",
-	schematic = dm_modpath .. "/schematics/mcl_structures_ice_spike_small.mts",
-	place_on = {"mcl_core:snowblock"},
-	noise_params = {
-		offset = 0.005,
-		scale = 0.001,
-		spread = {x = 250, y = 250, z = 250},
-		seed = 48539,
-		octaves = 4,
-		persist = 0.7,
-	},
-	biomes = {"snowy_tundra"},
-	y_min = 4,
-	rotation = "random",
-	flags = "place_center_x, place_center_z",
-})
-
--- Mossy boulders: taiga (podzol), small 3x as likely as large
-minetest.register_decoration({
-	deco_type = "schematic",
-	schematic = dm_modpath .. "/schematics/mcl_structures_boulder.mts",
-	place_on = {"mcl_core:podzol", "mcl_core:dirt", "mcl_core:coarse_dirt"},
-	noise_params = {
-		offset = 0.00005,
-		scale = 0.001,
-		spread = {x = 300, y = 300, z = 300},
-		seed = 775703,
-		octaves = 4,
-		persist = 0.63,
-	},
-	biomes = {"taiga"},
-	y_min = 1,
-	flags = "place_center_x, place_center_z",
-})
-minetest.register_decoration({
-	deco_type = "schematic",
-	schematic = dm_modpath .. "/schematics/mcl_structures_boulder_small.mts",
-	place_on = {"mcl_core:podzol", "mcl_core:dirt", "mcl_core:coarse_dirt"},
-	noise_params = {
-		offset = 0.00015,
-		scale = 0.001,
-		spread = {x = 300, y = 300, z = 300},
-		seed = 775704,
-		octaves = 4,
-		persist = 0.63,
-	},
-	biomes = {"taiga"},
-	y_min = 1,
-	flags = "place_center_x, place_center_z",
-})
 
 -- Register the mapgen-env script for feature placement callback
 -- (trees, structures, etc. via register_on_feature_placement)

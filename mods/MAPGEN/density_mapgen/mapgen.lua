@@ -1313,8 +1313,8 @@ end
 -- once (partial re-emerges, neighbor-margin rescans) — without this
 -- registry those rescans placed overlapping second villages 4 blocks
 -- from the first. Single emerge thread => plain global table is safe.
-local village_anchors = _G.village_anchors or {}
-_G.village_anchors = village_anchors
+local village_anchors = rawget(_G, "village_anchors") or {}
+rawset(_G, "village_anchors", village_anchors)
 local VILLAGE_MIN_DIST = 100
 local function village_too_close(x, z)
 	for key, _ in pairs(village_anchors) do
@@ -1459,6 +1459,18 @@ core.register_on_feature_placement(function(vm, hits)
 					and surf_cid ~= c_water then goto next_hit end
 			place_shipwreck(vm, area, data, hit.x, hit.y, hit.z, hit.seed)
 			placed_per_chunk[hit.zone] = true log_place(hit.zone, hit.x, hit.y, hit.z) modified = true
+
+		elseif hit.zone == "ice_spike" or hit.zone == "boulder" then
+			-- Feature-zone decorations: keep them out of village sites
+			-- (a spike field in a village read as jumbled wreckage).
+			if village_too_close(hit.x, hit.z) then
+				goto next_hit
+			end
+			local hpr = PseudoRandom((hit.seed or 0) % 1000000 + 1)
+			local variant = (hpr:next(1, 4) <= 3) and "small" or "large"
+			local rot = ({0, 90, 180, 270})[hpr:next(1, 4)]
+			blueprints.place(vm, area, data, hit.x, hit.y, hit.z,
+				hit.zone .. "/" .. variant, rot, param2_data)
 
 		elseif hit.zone == "village" then
 			-- Villages generate on grass, podzol, or coarse dirt (savanna).

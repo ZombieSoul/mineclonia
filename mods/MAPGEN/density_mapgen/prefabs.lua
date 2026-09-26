@@ -848,6 +848,348 @@ blueprints.register("village/lamp_post", {
 })
 
 ----------------------------------------------------------------------
+-- Ice spikes + mossy boulders (converted from Mineclonia
+-- mcl_structures schematics; placed as feature zones with village
+-- exclusion - see dispatch in mapgen.lua)
+----------------------------------------------------------------------
+
+blueprints.register("ice_spike/large", {
+	palette = mpal({I = "mcl_core:packed_ice", M = "mcl_core:mossycobble", W = "mcl_core:snowblock", J = "mcl_core:blue_ice"}),
+	layers = {
+		{y=7, rows={
+			".....",
+			".....",
+			".....",
+			".....",
+			"..I..",
+		}},
+		{y=8, rows={
+			".III.",
+			".....",
+			".....",
+			".....",
+			".....",
+		}},
+		{y=9, rows={
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+		}},
+		{y=10, rows={
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+		}},
+		{y=11, rows={
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+		}},
+		{y=12, rows={
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+		}},
+		{y=13, rows={
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+		}},
+		{y=14, rows={
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+		}},
+		{y=15, rows={
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+		}},
+		{y=16, rows={
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+		}},
+		{y=17, rows={
+			"IIIII",
+			".III.",
+			"..I..",
+			"..I..",
+			".....",
+		}},
+		{y=18, rows={
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+		}},
+		{y=19, rows={
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+		}},
+		{y=20, rows={
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+		}},
+		{y=21, rows={
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+		}},
+		{y=22, rows={
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+		}},
+		{y=23, rows={
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+		}},
+		{y=24, rows={
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+		}},
+		{y=25, rows={
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+			"IIIII",
+		}},
+		{y=26, rows={
+			"IIIII",
+			".III.",
+			".III.",
+			".III.",
+			"..I..",
+		}},
+		{y=27, rows={
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+		}},
+		{y=28, rows={
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+		}},
+		{y=29, rows={
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+		}},
+		{y=30, rows={
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+		}},
+		{y=31, rows={
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+		}},
+		{y=32, rows={
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+		}},
+		{y=33, rows={
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+		}},
+		{y=34, rows={
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+			".III.",
+		}},
+		{y=35, rows={
+			"IIIII",
+			".III.",
+			"..I..",
+			"..I..",
+			".....",
+		}},
+		{y=43, rows={
+			".....",
+			".....",
+			".....",
+			".....",
+			"..I..",
+		}},
+		{y=44, rows={
+			".III.",
+			".....",
+			".....",
+			".....",
+			".....",
+		}},
+	},
+})
+
+blueprints.register("ice_spike/small", {
+	palette = mpal({I = "mcl_core:packed_ice", M = "mcl_core:mossycobble", W = "mcl_core:snowblock", J = "mcl_core:blue_ice"}),
+	layers = {
+		{y=0, rows={
+			"...I...",
+			".......",
+			".......",
+			".......",
+			".......",
+			".......",
+			".......",
+		}},
+		{y=1, rows={
+			".......",
+			".IIIII.",
+			"..III..",
+			"...I...",
+			".......",
+			".......",
+			".......",
+		}},
+		{y=2, rows={
+			".......",
+			".......",
+			".IIIII.",
+			".IIIII.",
+			"..III..",
+			"..III..",
+			"..III..",
+		}},
+		{y=3, rows={
+			"..III..",
+			".......",
+			".......",
+			"IIIIIII",
+			".IIIII.",
+			".IIIII.",
+			"..III..",
+		}},
+		{y=4, rows={
+			"..III..",
+			"..III..",
+			"...I...",
+			"...I...",
+			".IIIII.",
+			".IIIII.",
+			"..III..",
+		}},
+		{y=5, rows={
+			"..III..",
+			"..III..",
+			"..III..",
+			".......",
+			".......",
+			".IIIII.",
+			"..III..",
+		}},
+		{y=6, rows={
+			"...I...",
+			".......",
+			".......",
+			".......",
+			".......",
+			".......",
+			"...I...",
+		}},
+	},
+})
+
+blueprints.register("boulder/large", {
+	palette = mpal({I = "mcl_core:packed_ice", M = "mcl_core:mossycobble", W = "mcl_core:snowblock", J = "mcl_core:blue_ice"}),
+	layers = {
+		{y=0, rows={
+			".M.",
+			".M.",
+			"MMM",
+		}},
+		{y=1, rows={
+			".M.",
+			"MMM",
+			"MMM",
+		}},
+		{y=2, rows={
+			"MMM",
+			"MMM",
+			".M.",
+		}},
+		{y=3, rows={
+			".M.",
+			"MMM",
+			".M.",
+		}},
+	},
+})
+
+blueprints.register("boulder/small", {
+	palette = mpal({I = "mcl_core:packed_ice", M = "mcl_core:mossycobble", W = "mcl_core:snowblock", J = "mcl_core:blue_ice"}),
+	layers = {
+		{y=0, rows={
+			"MM",
+			"MM",
+		}},
+		{y=1, rows={
+			"MM",
+			"MM",
+		}},
+		{y=2, rows={
+			"MM",
+			"MM",
+		}},
+	},
+})
+
+----------------------------------------------------------------------
 -- Small surface structures (Phase 2 migration: these replace the
 -- hand-coded place_* functions in mapgen.lua; geometry matches the
 -- procedural originals)

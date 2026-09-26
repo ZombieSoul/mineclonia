@@ -177,16 +177,21 @@ local function rotate_facedir(p2, rotation)
 	return (p2 + 4 - steps) % 4
 end
 
--- Rotate a wallmounted param2 (wall torches): the torch's pointing
--- direction rotates with the blueprint. wallmounted: 2=+X, 3=-X,
--- 4=+Z, 5=-Z (0/1 = up/down, unchanged).
-local WM_ROT_CW = {[2] = 4, [4] = 3, [3] = 5, [5] = 2}
+-- Rotate a wallmounted param2 using the ENGINE'S EXACT algorithm from
+-- mapnode.cpp rotateAlongYAxis. wallmounted: 2=+X, 3=-X, 4=+Z, 5=-Z,
+-- 0=+Y (floor), 1=-Y (ceiling). Floor/ceiling (0/1) are unchanged by
+-- Y-axis rotation. Wall values rotate via the engine's lookup tables.
+local wm_to_rot = {[2] = 0, [3] = 2, [4] = 1, [5] = 3}
+local rot_to_wm = {[0] = 2, [1] = 4, [2] = 3, [3] = 5}
 local function rotate_wallmounted(p2, rotation)
-	local steps = math.floor((rotation or 0) / 90) % 4
-	for _ = 1, steps do
-		p2 = WM_ROT_CW[p2] or p2
-	end
-	return p2
+	p2 = p2 % 8
+	if p2 <= 1 then return p2 end -- floor/ceiling: unchanged by Y rotation
+	local oldrot = wm_to_rot[p2 - 2]
+	if not oldrot then return p2 end
+	-- my grid rotate_90 is CLOCKWISE; the engine's Rotation enum is
+	-- ANTICLOCKWISE, so my CW steps = (4 - engine_rot) -> engine_rot = (4 - steps) % 4
+	local r_engine = (4 - (math.floor((rotation or 0) / 90) % 4)) % 4
+	return rot_to_wm[(oldrot - r_engine) % 4]
 end
 
 -- Place a blueprint at (x, ground_y, z). Centered on (x, z).

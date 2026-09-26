@@ -69,8 +69,10 @@ local function resolve_palette(palette)
 						.. tostring(entry) .. "' in palette, skipping")
 					resolved[char] = nil
 				else
-					-- p2 stays nil: string entries never touch param2
-					resolved[char] = {cid = cid}
+					-- string entries: param2 zeroed at placement (clean
+					-- slate; schematic-authored param2 junk must not
+					-- leak through)
+					resolved[char] = {cid = cid, keep_p2 = false}
 				end
 			end
 		elseif type(entry) == "table" then
@@ -83,7 +85,7 @@ local function resolve_palette(palette)
 				-- p2 kept as nil for table entries WITHOUT a p2 field
 				-- (non-directional tables), else the explicit value.
 				resolved[char] = {cid = cid, p2 = entry.p2,
-					rot = entry.rot}
+					rot = entry.rot, keep_p2 = entry.keep_p2}
 			end
 		end
 	end
@@ -227,13 +229,19 @@ function blueprints.place(vm, area, data, x, ground_y, z, bp, rotation, param2_d
 						-- facing still rotates -- south at rot 180 becomes
 						-- north). String entries are orientation-agnostic
 						-- and never touch param2.
-						if param2_data and entry.p2 ~= nil then
-							if entry.rot == "wallmounted" then
+						if param2_data then
+							if entry.keep_p2 then
+								-- authored param2 preserved verbatim
+							elseif entry.rot == "wallmounted" then
 								param2_data[idx] =
 									rotate_wallmounted(entry.p2, rotation)
-							else
+							elseif entry.p2 ~= nil then
 								param2_data[idx] =
 									rotate_facedir(entry.p2, rotation)
+							else
+								-- plain entry: write a clean param2 so
+								-- vmanip junk cannot leak through
+								param2_data[idx] = 0
 							end
 						end
 					end

@@ -92,7 +92,6 @@ local function mpal(over)
 	return t
 end
 
-----------------------------------------------------------------------
 -- Village Buildings -- CONVERTED FROM Mineclonia's mcl_villages
 -- schematics (WTFPL/CC content authored for this game; NO Mojang assets).
 
@@ -411,7 +410,7 @@ blueprints.register("village/medium_house", {
 ----------------------------------------------------------------------
 
 blueprints.register("village/butcher_shop", {
-	palette = mpal({["A"] = "mcl_core:dirt_with_grass", ["B"] = {name="mcl_torches:torch_wall", p2=4, rot="wallmounted"}, ["D"] = "mcl_fences:oak_fence_gate", ["I"] = "mcl_panes:pane_natural_flat", ["J"] = "mcl_panes:bar_flat", ["O"] = {name="mcl_stairs:stair_oak_outer", p2=1}, ["S"] = {name="mcl_stairs:stair_oak", p2=0}, ["U"] = {name="mcl_smoker:smoker", p2=1}, ["V"] = "mcl_pressureplates:pressure_plate_oak_off", ["Y"] = "mcl_itemframes:frame", ["Z"] = "mcl_stairs:slab_stone", a = "mcl_core:stonebrickcarved", b = "mcl_core:ladder", c = {name="mcl_doors:door_oak_b_1", p2=2}, d = {name="mcl_doors:door_oak_t_1", p2=2}, e = {name="mcl_stairs:stair_cobble", p2=1}, f = {name="mcl_torches:torch_wall", p2=5, rot="wallmounted"}, g = "mcl_doors:trapdoor_oak_open", h = {name="mcl_stairs:stair_cobble_outer", p2=2}}),
+	palette = mpal({["A"] = "mcl_core:dirt_with_grass", ["B"] = {name="mcl_torches:torch_wall", p2=4, rot="wallmounted"}, ["D"] = {{name="mcl_fences:oak_fence_gate", p2=2, keep_p2=true}}, ["I"] = {{name="mcl_panes:pane_natural_flat", p2=2, keep_p2=true}}, ["J"] = {{name="mcl_panes:bar_flat", p2=2, keep_p2=true}}, ["O"] = {name="mcl_stairs:stair_oak_outer", p2=1}, ["S"] = {name="mcl_stairs:stair_oak", p2=0}, ["U"] = {name="mcl_smoker:smoker", p2=1}, ["V"] = "mcl_pressureplates:pressure_plate_oak_off", ["Y"] = "mcl_itemframes:frame", ["Z"] = "mcl_stairs:slab_stone", a = "mcl_core:stonebrickcarved", b = {{name="mcl_core:ladder", p2=3, keep_p2=true}}, c = {name="mcl_doors:door_oak_b_1", p2=2}, d = {name="mcl_doors:door_oak_t_1", p2=2}, e = {name="mcl_stairs:stair_cobble", p2=1}, f = {name="mcl_torches:torch_wall", p2=5, rot="wallmounted"}, g = "mcl_doors:trapdoor_oak_open", h = {name="mcl_stairs:stair_cobble_outer", p2=2}}),
 	layers = {
 		{y=0, rows={
 			"........",
@@ -683,7 +682,7 @@ blueprints.register("village/library", {
 ----------------------------------------------------------------------
 
 blueprints.register("village/weaponsmith", {
-	palette = mpal({["A"] = "mcl_core:brick_block", ["B"] = "mcl_panes:pane_natural_flat", ["D"] = {name="mcl_stairs:stair_cobble_outer", p2=1}, ["I"] = {name="mcl_stairs:stair_cobble", p2=0}, ["J"] = "mcl_colorblocks:hardened_clay", ["O"] = "mcl_core:stonebrickcarved", ["S"] = {name="mcl_stairs:stair_oak_inner", p2=3}, ["U"] = {name="mcl_stairs:stair_oak", p2=2}, ["V"] = {name="mcl_anvils:anvil", p2=2}, ["Y"] = {name="mcl_grindstone:grindstone", p2=2}, ["Z"] = {name="mcl_furnaces:furnace", p2=2}, a = {name="mcl_torches:torch_wall", p2=5, rot="wallmounted"}, b = "mcl_stairs:slab_stone_double", c = "mcl_pressureplates:pressure_plate_oak_on", d = {name="mcl_doors:door_oak_b_1", p2=3}, e = {name="mcl_doors:door_oak_t_1", p2=3}, f = {name="mcl_chests:chest_small", p2=3}, g = {name="mcl_torches:torch_wall", p2=4, rot="wallmounted"}, h = "mcl_walls:cobble_7", i = "mcl_walls:cobble_0", j = {name="mcl_torches:torch_wall", p2=3, rot="wallmounted"}}),
+	palette = mpal({["A"] = "mcl_core:brick_block", ["B"] = {{name="mcl_panes:pane_natural_flat", p2=2, keep_p2=true}}, ["D"] = {name="mcl_stairs:stair_cobble_outer", p2=1}, ["I"] = {name="mcl_stairs:stair_cobble", p2=0}, ["J"] = "mcl_colorblocks:hardened_clay", ["O"] = "mcl_core:stonebrickcarved", ["S"] = {name="mcl_stairs:stair_oak_inner", p2=3}, ["U"] = {name="mcl_stairs:stair_oak", p2=2}, ["V"] = {name="mcl_anvils:anvil", p2=2}, ["Y"] = {name="mcl_grindstone:grindstone", p2=2}, ["Z"] = {name="mcl_furnaces:furnace", p2=2}, a = {name="mcl_torches:torch_wall", p2=5, rot="wallmounted"}, b = "mcl_stairs:slab_stone_double", c = "mcl_pressureplates:pressure_plate_oak_on", d = {name="mcl_doors:door_oak_b_1", p2=3}, e = {name="mcl_doors:door_oak_t_1", p2=3}, f = {name="mcl_chests:chest_small", p2=3}, g = {name="mcl_torches:torch_wall", p2=4, rot="wallmounted"}, h = "mcl_walls:cobble_7", i = "mcl_walls:cobble_0", j = {name="mcl_torches:torch_wall", p2=3, rot="wallmounted"}}),
 	layers = {
 		{y=0, rows={
 			"...........",
@@ -853,7 +852,7 @@ blueprints.register("village/lamp_post", {
 ----------------------------------------------------------------------
 
 blueprints.register("ice_spike/large", {
-	palette = mpal({I = "mcl_core:packed_ice", M = "mcl_core:mossycobble", W = "mcl_core:snowblock", J = "mcl_core:blue_ice"}),
+	palette = mpal({I = "mcl_core:packed_ice", M = "mcl_core:mossycobble"}),
 	layers = {
 		{y=0, rows={
 			".....",
@@ -1174,7 +1173,7 @@ blueprints.register("ice_spike/large", {
 })
 
 blueprints.register("ice_spike/small", {
-	palette = mpal({I = "mcl_core:packed_ice", M = "mcl_core:mossycobble", W = "mcl_core:snowblock", J = "mcl_core:blue_ice"}),
+	palette = mpal({I = "mcl_core:packed_ice", M = "mcl_core:mossycobble"}),
 	layers = {
 		{y=0, rows={
 			"...I...",
@@ -1252,7 +1251,7 @@ blueprints.register("ice_spike/small", {
 })
 
 blueprints.register("boulder/large", {
-	palette = mpal({I = "mcl_core:packed_ice", M = "mcl_core:mossycobble", W = "mcl_core:snowblock", J = "mcl_core:blue_ice"}),
+	palette = mpal({I = "mcl_core:packed_ice", M = "mcl_core:mossycobble"}),
 	layers = {
 		{y=0, rows={
 			".M.",
@@ -1278,7 +1277,7 @@ blueprints.register("boulder/large", {
 })
 
 blueprints.register("boulder/small", {
-	palette = mpal({I = "mcl_core:packed_ice", M = "mcl_core:mossycobble", W = "mcl_core:snowblock", J = "mcl_core:blue_ice"}),
+	palette = mpal({I = "mcl_core:packed_ice", M = "mcl_core:mossycobble"}),
 	layers = {
 		{y=0, rows={
 			"MM",
@@ -1295,31 +1294,6 @@ blueprints.register("boulder/small", {
 	},
 })
 
-----------------------------------------------------------------------
--- Small surface structures (Phase 2 migration: these replace the
--- hand-coded place_* functions in mapgen.lua; geometry matches the
--- procedural originals)
-----------------------------------------------------------------------
-
--- Desert well: 3×3 sandstone ring, 4 tall, water inside (was place_desert_well)
-blueprints.register("desert_well", {
-	palette = {
-		S = "mcl_core:sandstone",
-		W = "mcl_core:water_source",
-		[" "] = "air",
-		["."] = nil,
-	},
-	layers = {
-		-- y4: cap ring (open center)
-		{y=4, rows={"SSS","S.S","SSS"}},
-		-- y3..y1: corner posts, water column in the middle
-		{y=3, rows={"S.S","...","S.S"}},
-		{y=2, rows={"S.S","...","S.S"}},
-		{y=1, rows={"S.S",".W.","S.S"}},
-		-- y0: base slab
-		{y=0, rows={"SSS","SSS","SSS"}},
-	},
-})
 
 -- Igloo: 5×5 snow dome with a south doorway (was place_igloo)
 blueprints.register("igloo", {

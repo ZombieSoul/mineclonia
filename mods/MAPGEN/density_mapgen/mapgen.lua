@@ -1316,12 +1316,13 @@ end
 local village_anchors = rawget(_G, "village_anchors") or {}
 rawset(_G, "village_anchors", village_anchors)
 local VILLAGE_MIN_DIST = 100
-local function village_too_close(x, z)
+local function village_too_close(x, z, min_dist)
+	local md = min_dist or VILLAGE_MIN_DIST
 	for key, _ in pairs(village_anchors) do
 		local ax, az = key:match("^(%-?%d+)|(%-?%d+)$")
 		if ax then
 			local dx, dz = x - tonumber(ax), z - tonumber(az)
-			if dx * dx + dz * dz < VILLAGE_MIN_DIST * VILLAGE_MIN_DIST then
+			if dx * dx + dz * dz < md * md then
 				return true
 			end
 		end
@@ -1364,6 +1365,11 @@ core.register_on_feature_placement(function(vm, hits)
 		end
 
 		if hit.zone == "trees" then
+			-- No trees in or near village sites: canopy swallows the
+			-- buildings and trunks punch through walls.
+			if village_too_close(hit.x, hit.z, 40) then
+				goto next_hit
+			end
 			local pos = { x = hit.x, y = hit.y, z = hit.z }
 			local bdata = core.get_biome_data(pos)
 			if not bdata then goto next_hit end

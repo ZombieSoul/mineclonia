@@ -585,37 +585,32 @@ local function place_village(vm, area, data, cx, cy, cz, seed, p2data)
 	local fill = make_fill(area, data)
 	local pr = PseudoRandom((seed or 0) % 1000000)
 
-	-- Building layout: blueprints converted from Mineclonia's own
-	-- mcl_villages .mts schematics (license-clean, authored for this
-	-- engine). Offsets are chosen so no two footprints overlap and every
-	-- write stays within anchor +/-26 (the C++ anchor scan keeps anchors
-	-- >= 28 from the emerged-area edge, so nothing clips).
+	-- Building layout: .mts schematics from Mineclonia's own mcl_villages
+	-- (WTFPL/CC content authored for this engine). Placed via the engine's
+	-- native place_schematic_on_vmanip — no blueprint conversion, the
+	-- engine handles param2 rotation natively.
+	-- Offsets chosen so footprints don't overlap and writes stay within
+	-- anchor +/-26 (the C++ anchor scan keeps anchors >= 28 from the
+	-- emerged-area edge).
+	local schem_dir = core.get_modpath("density_mapgen") .. "/schematics/villages/"
 	local buildings = {
-		{dx=-14, dz=-14, name="village/small_house_1"},  -- 9x8
-		{dx= 14, dz=-13, name="village/small_house_2"},  -- 11x8
-		{dx=-16, dz= 12, name="village/medium_house"},   -- 11x13
-		{dx= 10, dz= 16, name="village/butcher_shop"},   -- 8x14
-		{dx= 17, dz= -1, name="village/library"},        -- 14x14
-		{dx=  0, dz=-16, name="village/weaponsmith"},    -- 11x9
+		{dx=-14, dz=-14, mts="house_1_bed.mts", w=9, d=8},
+		{dx= 14, dz=-13, mts="house_2_bed.mts", w=11, d=8},
+		{dx=-16, dz= 12, mts="house_4_bed.mts", w=11, d=13},
+		{dx= 10, dz= 16, mts="butcher.mts", w=8, d=14},
+		{dx= 17, dz= -1, mts="library.mts", w=14, d=14},
+		{dx=  0, dz=-16, mts="weaponsmith.mts", w=11, d=9},
 	}
+	local well_mts = schem_dir .. "/well.mts"
 
-	-- Level each building site (Mineclonia villages build on pads): on
-	-- sloped terrain a blueprint at a fixed ground level buries its
-	-- uphill wall and floats its downhill one. Clear the footprint + a
-	-- 1-block ring above pad level, then fill any drop below it with
-	-- dirt so every building sits on solid, level ground.
+	-- Level each building site (pads): clear footprint +3 ring above pad,
+	-- fill drops below with dirt. Mineclonia villages build on pads.
 	local c_dirt = core.get_content_id("mcl_core:dirt")
-	local function flatten_site(bx, bz, name)
-		local bp = blueprints.get(name)
-		if not bp then return end
-		local hw = math.floor(bp.width / 2)
-		local hd = math.floor(bp.depth / 2)
-		-- +3 ring: also erases tree trunks/canopy and decoration debris
-		-- that would otherwise poke through or next to the walls (a
-		-- post-placement vegetation sweep ate the oak-log corner posts -
-		-- the houses are BUILT from those logs).
-		for x = bx - hw - 3, bx - hw + bp.width + 2 do
-			for z = bz - hd - 3, bz - hd + bp.depth + 2 do
+	local function flatten_site(bx, bz, w, d)
+		local hw = math.floor(w / 2)
+		local hd = math.floor(d / 2)
+		for x = bx - hw - 3, bx - hw + w + 2 do
+			for z = bz - hd - 3, bz - hd + d + 2 do
 				for y = cy, math.min(cy + 11, area.MaxEdge.y) do
 					set(x, y, z, core.CONTENT_AIR)
 				end
@@ -629,17 +624,24 @@ local function place_village(vm, area, data, cx, cy, cz, seed, p2data)
 		end
 	end
 	for _, b in ipairs(buildings) do
-		flatten_site(cx + b.dx, cz + b.dz, b.name)
+		flatten_site(cx + b.dx, cz + b.dz, b.w, b.d)
 	end
-	flatten_site(cx, cz, "village/well")
+	flatten_site(cx, cz, 6, 6)  -- well pad
 
 	for _, b in ipairs(buildings) do
-		local rot = ({0, 90, 180, 270})[pr:next(1, 4)]
-		blueprints.place(vm, area, data, cx + b.dx, cy, cz + b.dz, b.name, rot, p2data)
+		local rot_str = tostring(({0, 90, 180, 270})[pr:next(1, 4)])
+		core.place_schematic_on_vmanip(vm,
+			{x = cx + b.dx, y = cy, z = cz + b.dz},
+			schem_dir .. "/" .. b.mts,
+			rot_str, nil, true,
+			{place_center_x = true, place_center_z = true})
 	end
 
-	-- Meeting point: MC fountain (9x9, includes the bell + water)
-	blueprints.place(vm, area, data, cx, cy, cz, "village/well", 0, p2data)
+	-- Meeting point: well/fountain
+	core.place_schematic_on_vmanip(vm,
+		{x = cx, y = cy, z = cz}, schem_dir .. "/well.mts",
+		"0", nil, true,
+		{place_center_x = true, place_center_z = true})
 
 
 	-- Farm (south of the fountain, clear of all footprints)
@@ -711,7 +713,10 @@ local function place_village(vm, area, data, cx, cy, cz, seed, p2data)
 
 	-- Lamp posts at path intersections
 	for _, lp in ipairs({{-8,-4},{8,4},{-4,8},{4,-8}}) do
-		blueprints.place(vm, area, data, cx + lp[1], cy, cz + lp[2], "village/lamp_post", 0, p2data)
+		core.place_schematic_on_vmanip(vm,
+			{x = cx + lp[1], y = cy, z = cz + lp[2]},
+			schem_dir .. "/lamp_1.mts", "0", nil, true,
+			{place_center_x = true, place_center_z = true})
 	end
 end
 

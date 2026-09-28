@@ -98,8 +98,11 @@ end
 -- Village Buildings -- CONVERTED FROM Mineclonia's mcl_villages
 -- schematics (WTFPL/CC content authored for this game; NO Mojang assets).
 
+-- Village Buildings -- CONVERTED FROM Mineclonia's mcl_villages
+-- schematics (WTFPL/CC content authored for this game; NO Mojang assets).
+
 blueprints.register("village/small_house_1", {
-	palette = mpal({["A"] = {{name="mcl_torches:torch_wall", p2=4, rot="wallmounted"}}, ["B"] = "mcl_stairs:slab_oak", ["D"] = "mcl_stairs:slab_oak_top", ["I"] = {name="mcl_stairs:stair_oak", p2=20}, ["J"] = {name="mcl_beds:bed_red_top", p2=3}, ["O"] = {name="mcl_beds:bed_red_bottom", p2=3}, ["S"] = "mcl_flowerpots:flower_pot_oxeye_daisy", ["U"] = "mcl_stairs:slab_cobble", ["V"] = "mcl_core:stonebrickcarved", ["Y"] = "mcl_core:glass", ["Z"] = {name="mcl_stairs:stair_cobble", p2=1}, a = {name="mcl_doors:door_oak_b_1", p2=0}, b = {name="mcl_doors:door_oak_t_1", p2=0}, c = {name="mcl_stairs:stair_cobble_outer", p2=2}, d = {{name="mcl_torches:torch_wall", p2=5, rot="wallmounted"}}}),
+	palette = mpal({["A"] = {name="mcl_torches:torch_wall", p2=4, rot="wallmounted"}, ["B"] = "mcl_stairs:slab_oak", ["D"] = "mcl_stairs:slab_oak_top", ["I"] = {name="mcl_stairs:stair_oak", p2=20}, ["J"] = {name="mcl_beds:bed_red_top", p2=3}, ["O"] = {name="mcl_beds:bed_red_bottom", p2=3}, ["S"] = "mcl_flowerpots:flower_pot_oxeye_daisy", ["U"] = "mcl_stairs:slab_cobble", ["V"] = "mcl_core:stonebrickcarved", ["Y"] = "mcl_core:glass", ["Z"] = {name="mcl_stairs:stair_cobble", p2=1}, a = {name="mcl_doors:door_oak_b_1", p2=0}, b = {name="mcl_doors:door_oak_t_1", p2=0}, c = {name="mcl_stairs:stair_cobble_outer", p2=2}, d = {name="mcl_torches:torch_wall", p2=5, rot="wallmounted"}}),
 	layers = {
 		{y=0, rows={
 			".........",
@@ -177,7 +180,7 @@ blueprints.register("village/small_house_1", {
 ----------------------------------------------------------------------
 
 blueprints.register("village/small_house_2", {
-	palette = mpal({["A"] = {{name="mcl_torches:torch_wall", p2=4, rot="wallmounted"}}, ["B"] = "mcl_stairs:slab_oak_top", ["D"] = {name="mcl_beds:bed_red_top", p2=3}, ["I"] = {name="mcl_beds:bed_red_bottom", p2=3}, ["J"] = {name="mcl_beds:bed_pink_bottom", p2=1}, ["O"] = {name="mcl_beds:bed_pink_top", p2=1}, ["S"] = "mcl_stairs:slab_stone_top", ["U"] = {name="mcl_flowerpots:flower_pot_blue_orchid", p2=1}, ["V"] = "mcl_core:stonebrickcarved", ["Y"] = "mcl_core:glass", ["Z"] = "mcl_walls:cobble_12", a = "mcl_walls:cobble_6", b = {name="mcl_stairs:stair_cobble", p2=1}, c = {name="mcl_doors:door_oak_b_2", p2=2}, d = {name="mcl_doors:door_oak_t_2", p2=2}, e = {name="mcl_stairs:stair_cobble_outer", p2=2}, f = {{name="mcl_torches:torch_wall", p2=5, rot="wallmounted"}}}),
+	palette = mpal({["A"] = {name="mcl_torches:torch_wall", p2=4, rot="wallmounted"}, ["B"] = "mcl_stairs:slab_oak_top", ["D"] = {name="mcl_beds:bed_red_top", p2=3}, ["I"] = {name="mcl_beds:bed_red_bottom", p2=3}, ["J"] = {name="mcl_beds:bed_pink_bottom", p2=1}, ["O"] = {name="mcl_beds:bed_pink_top", p2=1}, ["S"] = "mcl_stairs:slab_stone_top", ["U"] = {name="mcl_flowerpots:flower_pot_blue_orchid", p2=1}, ["V"] = "mcl_core:stonebrickcarved", ["Y"] = "mcl_core:glass", ["Z"] = "mcl_walls:cobble_12", a = "mcl_walls:cobble_6", b = {name="mcl_stairs:stair_cobble", p2=1}, c = {name="mcl_doors:door_oak_b_2", p2=2}, d = {name="mcl_doors:door_oak_t_2", p2=2}, e = {name="mcl_stairs:stair_cobble_outer", p2=2}, f = {name="mcl_torches:torch_wall", p2=5, rot="wallmounted"}}),
 	layers = {
 		{y=0, rows={
 			"...........",
@@ -255,7 +258,7 @@ blueprints.register("village/small_house_2", {
 ----------------------------------------------------------------------
 
 blueprints.register("village/medium_house", {
-	palette = mpal({["A"] = "mcl_core:glass", ["B"] = "mcl_core:andesite_smooth", ["D"] = "mcl_core:stonebrick", ["I"] = {name="mcl_stairs:stair_oak", p2=3}, ["J"] = "mcl_crafting_table:crafting_table", ["O"] = {{name="mcl_torches:torch_wall", p2=2, rot="wallmounted"}}, ["S"] = "mcl_stairs:slab_oak_top", ["U"] = {name="mcl_beds:bed_brown_top", p2=2}, ["V"] = {name="mcl_stairs:stair_oak_outer", p2=1}, ["Y"] = {name="mcl_beds:bed_brown_bottom", p2=2}, ["Z"] = {name="mcl_chests:chest_small", p2=1}, a = {{name="mcl_torches:torch_wall", p2=3, rot="wallmounted"}}, b = "mcl_lanterns:lantern_floor", c = {name="mcl_beds:bed_red_top", p2=3}, d = {name="mcl_beds:bed_red_bottom", p2=3}, e = "mcl_core:stonebrickcarved", f = "mcl_armor_stand:armor_stand", g = {{name="mcl_torches:torch_wall", p2=4, rot="wallmounted"}}, h = {name="mcl_beds:bed_white_top", p2=3}, i = {name="mcl_beds:bed_white_bottom", p2=3}, j = {name="mcl_beds:bed_lime_bottom", p2=1}, k = {name="mcl_beds:bed_lime_top", p2=1}, l = {name="mcl_doors:door_oak_b_1", p2=0}, m = {name="mcl_doors:door_oak_t_1", p2=0}, n = {name="mcl_stairs:stair_andesite_smooth", p2=1}, o = {{name="mcl_lanterns:lantern_ceiling", p2=0, rot="wallmounted"}}, q = {name="mcl_stairs:stair_andesite_smooth_outer", p2=2}}),
+	palette = mpal({["A"] = "mcl_core:glass", ["B"] = "mcl_core:andesite_smooth", ["D"] = "mcl_core:stonebrick", ["I"] = {name="mcl_stairs:stair_oak", p2=3}, ["J"] = "mcl_crafting_table:crafting_table", ["O"] = {name="mcl_torches:torch_wall", p2=2, rot="wallmounted"}, ["S"] = "mcl_stairs:slab_oak_top", ["U"] = {name="mcl_beds:bed_brown_top", p2=2}, ["V"] = {name="mcl_stairs:stair_oak_outer", p2=1}, ["Y"] = {name="mcl_beds:bed_brown_bottom", p2=2}, ["Z"] = {name="mcl_chests:chest_small", p2=1}, a = {name="mcl_torches:torch_wall", p2=3, rot="wallmounted"}, b = "mcl_lanterns:lantern_floor", c = {name="mcl_beds:bed_red_top", p2=3}, d = {name="mcl_beds:bed_red_bottom", p2=3}, e = "mcl_core:stonebrickcarved", f = "mcl_armor_stand:armor_stand", g = {name="mcl_torches:torch_wall", p2=4, rot="wallmounted"}, h = {name="mcl_beds:bed_white_top", p2=3}, i = {name="mcl_beds:bed_white_bottom", p2=3}, j = {name="mcl_beds:bed_lime_bottom", p2=1}, k = {name="mcl_beds:bed_lime_top", p2=1}, l = {name="mcl_doors:door_oak_b_1", p2=0}, m = {name="mcl_doors:door_oak_t_1", p2=0}, n = {name="mcl_stairs:stair_andesite_smooth", p2=1}, o = {name="mcl_lanterns:lantern_ceiling", p2=0, rot="wallmounted"}, q = {name="mcl_stairs:stair_andesite_smooth_outer", p2=2}}),
 	layers = {
 		{y=0, rows={
 			"...........",
@@ -413,7 +416,7 @@ blueprints.register("village/medium_house", {
 ----------------------------------------------------------------------
 
 blueprints.register("village/butcher_shop", {
-	palette = mpal({["A"] = "mcl_core:dirt_with_grass", ["B"] = {{name="mcl_torches:torch_wall", p2=4, rot="wallmounted"}}, ["D"] = {{name="mcl_fences:oak_fence_gate", p2=2, rot="wallmounted"}}, ["I"] = {{name="mcl_panes:pane_natural_flat", p2=2, rot="wallmounted"}}, ["J"] = {{name="mcl_panes:pane_natural_flat", p2=0, rot="wallmounted"}}, ["O"] = {{name="mcl_panes:bar_flat", p2=2, rot="wallmounted"}}, ["S"] = {name="mcl_stairs:stair_oak_outer", p2=1}, ["U"] = {name="mcl_stairs:stair_oak", p2=0}, ["V"] = {name="mcl_smoker:smoker", p2=1}, ["Y"] = "mcl_pressureplates:pressure_plate_oak_off", ["Z"] = "mcl_itemframes:frame", a = {{name="mcl_panes:bar_flat", p2=3, rot="wallmounted"}}, b = "mcl_stairs:slab_stone", c = "mcl_core:stonebrickcarved", d = {{name="mcl_panes:pane_natural_flat", p2=3, rot="wallmounted"}}, e = {{name="mcl_core:ladder", p2=3, rot="wallmounted"}}, f = {name="mcl_doors:door_oak_b_1", p2=2}, g = {name="mcl_doors:door_oak_t_1", p2=2}, h = {name="mcl_stairs:stair_cobble", p2=1}, i = {{name="mcl_torches:torch_wall", p2=5, rot="wallmounted"}}, j = "mcl_doors:trapdoor_oak_open", k = {name="mcl_stairs:stair_cobble_outer", p2=2}}),
+	palette = mpal({["A"] = "mcl_core:dirt_with_grass", ["B"] = {name="mcl_torches:torch_wall", p2=4, rot="wallmounted"}, ["D"] = {name="mcl_fences:oak_fence_gate", p2=2, rot="wallmounted"}, ["I"] = {name="mcl_panes:pane_natural_flat", p2=2, rot="wallmounted"}, ["J"] = {name="mcl_panes:pane_natural_flat", p2=0, rot="wallmounted"}, ["O"] = {name="mcl_panes:bar_flat", p2=2, rot="wallmounted"}, ["S"] = {name="mcl_stairs:stair_oak_outer", p2=1}, ["U"] = {name="mcl_stairs:stair_oak", p2=0}, ["V"] = {name="mcl_smoker:smoker", p2=1}, ["Y"] = "mcl_pressureplates:pressure_plate_oak_off", ["Z"] = "mcl_itemframes:frame", a = {name="mcl_panes:bar_flat", p2=3, rot="wallmounted"}, b = "mcl_stairs:slab_stone", c = "mcl_core:stonebrickcarved", d = {name="mcl_panes:pane_natural_flat", p2=3, rot="wallmounted"}, e = {name="mcl_core:ladder", p2=3, rot="wallmounted"}, f = {name="mcl_doors:door_oak_b_1", p2=2}, g = {name="mcl_doors:door_oak_t_1", p2=2}, h = {name="mcl_stairs:stair_cobble", p2=1}, i = {name="mcl_torches:torch_wall", p2=5, rot="wallmounted"}, j = "mcl_doors:trapdoor_oak_open", k = {name="mcl_stairs:stair_cobble_outer", p2=2}}),
 	layers = {
 		{y=0, rows={
 			"........",
@@ -565,7 +568,7 @@ blueprints.register("village/butcher_shop", {
 ----------------------------------------------------------------------
 
 blueprints.register("village/library", {
-	palette = mpal({["A"] = "mcl_core:stonebrick", ["B"] = "mcl_core:glass", ["D"] = "mcl_stairs:slab_oak", ["I"] = {name="mcl_lectern:lectern", p2=2}, ["J"] = "mcl_stairs:slab_oak_top", ["O"] = "mcl_flowerpots:flower_pot_blue_orchid", ["S"] = {{name="mcl_lanterns:lantern_ceiling", p2=0, rot="wallmounted"}}, ["U"] = {name="mcl_stairs:stair_oak", p2=1}, ["V"] = "mcl_pressureplates:pressure_plate_oak_on", ["Y"] = "mcl_lanterns:lantern_floor", ["Z"] = "mcl_flowerpots:flower_pot_tulip_white", a = "mcl_flowerpots:flower_pot_tulip_pink", b = "mcl_core:stonebrickcarved", c = "mcl_flowerpots:flower_pot_tulip_red", d = {name="mcl_doors:door_oak_b_1", p2=2}, e = {name="mcl_doors:door_oak_t_1", p2=2}, f = {name="mcl_stairs:stair_stonebrick", p2=1}, g = {{name="mcl_torches:torch_wall", p2=5, rot="wallmounted"}}, h = {name="mcl_stairs:stair_stonebrick_outer", p2=2}}),
+	palette = mpal({["A"] = "mcl_core:stonebrick", ["B"] = "mcl_core:glass", ["D"] = "mcl_stairs:slab_oak", ["I"] = {name="mcl_lectern:lectern", p2=2}, ["J"] = "mcl_stairs:slab_oak_top", ["O"] = "mcl_flowerpots:flower_pot_blue_orchid", ["S"] = {name="mcl_lanterns:lantern_ceiling", p2=0, rot="wallmounted"}, ["U"] = {name="mcl_stairs:stair_oak", p2=1}, ["V"] = "mcl_pressureplates:pressure_plate_oak_on", ["Y"] = "mcl_lanterns:lantern_floor", ["Z"] = "mcl_flowerpots:flower_pot_tulip_white", a = "mcl_flowerpots:flower_pot_tulip_pink", b = "mcl_core:stonebrickcarved", c = "mcl_flowerpots:flower_pot_tulip_red", d = {name="mcl_doors:door_oak_b_1", p2=2}, e = {name="mcl_doors:door_oak_t_1", p2=2}, f = {name="mcl_stairs:stair_stonebrick", p2=1}, g = {name="mcl_torches:torch_wall", p2=5, rot="wallmounted"}, h = {name="mcl_stairs:stair_stonebrick_outer", p2=2}}),
 	layers = {
 		{y=0, rows={
 			"..............",
@@ -685,7 +688,7 @@ blueprints.register("village/library", {
 ----------------------------------------------------------------------
 
 blueprints.register("village/weaponsmith", {
-	palette = mpal({["A"] = "mcl_core:brick_block", ["B"] = {{name="mcl_panes:pane_natural_flat", p2=2, rot="wallmounted"}}, ["D"] = {{name="mcl_panes:pane_natural_flat", p2=0, rot="wallmounted"}}, ["I"] = {name="mcl_stairs:stair_cobble_outer", p2=1}, ["J"] = {name="mcl_stairs:stair_cobble", p2=0}, ["O"] = "mcl_colorblocks:hardened_clay", ["S"] = "mcl_core:stonebrickcarved", ["U"] = {name="mcl_stairs:stair_oak_inner", p2=3}, ["V"] = {name="mcl_stairs:stair_oak", p2=2}, ["Y"] = {name="mcl_anvils:anvil", p2=2}, ["Z"] = {name="mcl_grindstone:grindstone", p2=2}, a = {name="mcl_furnaces:furnace", p2=2}, b = {{name="mcl_panes:pane_natural_flat", p2=1, rot="wallmounted"}}, c = {{name="mcl_torches:torch_wall", p2=5, rot="wallmounted"}}, d = "mcl_stairs:slab_stone_double", e = {{name="mcl_panes:pane_natural_flat", p2=3, rot="wallmounted"}}, f = "mcl_pressureplates:pressure_plate_oak_on", g = {name="mcl_doors:door_oak_b_1", p2=3}, h = {name="mcl_doors:door_oak_t_1", p2=3}, i = {name="mcl_chests:chest_small", p2=3}, j = {{name="mcl_torches:torch_wall", p2=4, rot="wallmounted"}}, k = "mcl_walls:cobble_7", l = "mcl_walls:cobble_0", m = {{name="mcl_torches:torch_wall", p2=3, rot="wallmounted"}}}),
+	palette = mpal({["A"] = "mcl_core:brick_block", ["B"] = {name="mcl_panes:pane_natural_flat", p2=2, rot="wallmounted"}, ["D"] = {name="mcl_panes:pane_natural_flat", p2=0, rot="wallmounted"}, ["I"] = {name="mcl_stairs:stair_cobble_outer", p2=1}, ["J"] = {name="mcl_stairs:stair_cobble", p2=0}, ["O"] = "mcl_colorblocks:hardened_clay", ["S"] = "mcl_core:stonebrickcarved", ["U"] = {name="mcl_stairs:stair_oak_inner", p2=3}, ["V"] = {name="mcl_stairs:stair_oak", p2=2}, ["Y"] = {name="mcl_anvils:anvil", p2=2}, ["Z"] = {name="mcl_grindstone:grindstone", p2=2}, a = {name="mcl_furnaces:furnace", p2=2}, b = {name="mcl_panes:pane_natural_flat", p2=1, rot="wallmounted"}, c = {name="mcl_torches:torch_wall", p2=5, rot="wallmounted"}, d = "mcl_stairs:slab_stone_double", e = {name="mcl_panes:pane_natural_flat", p2=3, rot="wallmounted"}, f = "mcl_pressureplates:pressure_plate_oak_on", g = {name="mcl_doors:door_oak_b_1", p2=3}, h = {name="mcl_doors:door_oak_t_1", p2=3}, i = {name="mcl_chests:chest_small", p2=3}, j = {name="mcl_torches:torch_wall", p2=4, rot="wallmounted"}, k = "mcl_walls:cobble_7", l = "mcl_walls:cobble_0", m = {name="mcl_torches:torch_wall", p2=3, rot="wallmounted"}}),
 	layers = {
 		{y=0, rows={
 			"...........",
@@ -759,7 +762,7 @@ blueprints.register("village/weaponsmith", {
 ----------------------------------------------------------------------
 
 blueprints.register("village/well", {
-	palette = mpal({["A"] = "mcl_core:dirt", ["B"] = "mcl_core:stonebrick", ["D"] = "mcl_walls:stonebrick_15", ["I"] = "mcl_walls:stonebrick_0", ["J"] = {{name="mcl_lanterns:lantern_ceiling", p2=0, rot="wallmounted"}}, ["O"] = "mcl_stairs:slab_oak", ["S"] = "mcl_core:gravel", ["U"] = "mcl_stairs:slab_oak_top"}),
+	palette = mpal({["A"] = "mcl_core:dirt", ["B"] = "mcl_core:stonebrick", ["D"] = "mcl_walls:stonebrick_15", ["I"] = "mcl_walls:stonebrick_0", ["J"] = {name="mcl_lanterns:lantern_ceiling", p2=0, rot="wallmounted"}, ["O"] = "mcl_stairs:slab_oak", ["S"] = "mcl_core:gravel", ["U"] = "mcl_stairs:slab_oak_top"}),
 	layers = {
 		{y=0, rows={
 			"AAAAAA",
@@ -847,7 +850,6 @@ blueprints.register("village/lamp_post", {
 		}},
 	},
 })
-
 
 -- Ice spikes + mossy boulders (Mineclonia mcl_structures schematics,
 -- per-column feature zones with village exclusion).

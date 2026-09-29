@@ -321,3 +321,16 @@ clearance runs before any building placement (the farm's clearance
 ring reaches the butcher's west wall, so ordering matters). Lamp posts
 get a dirt/stone under-fill. On slopes this reads as grassy knolls
 rather than dirt pedestals with sheer cut strips between them.
+
+## Round mounds + ground-ring replacement (commit c4bcbb1ada)
+
+Two pad artifacts fixed: (1) every village .mts outlines its ground
+layer with `mcl_villages:no_paths` cells (plus one `path_endpoint`);
+the node isn't registered in this tree, so the engine wrote AIR there
+and moated each building one row into the pad — placements now pass
+`replacements` mapping those names to the biome pad surface. (2) The
+square air-only aprons looked like straight-edged shelves over grades;
+site terraforming is now two-phase (round terraced clearance for all
+sites, then round grass discs +2/+4 with an air-only tapering root and
+the dirt-stone under-pack, then placements), so mounds read as round
+knolls and later sites can't carve earlier ones.

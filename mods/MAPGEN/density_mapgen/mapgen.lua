@@ -629,30 +629,93 @@ local function place_village(vm, area, data, cx, cy, cz, seed, p2data)
 	}
 	local well_mts = schem_dir .. "/well.mts"
 
-	-- Level each building site (pads): clear footprint +3 ring above pad,
-	-- fill drops below with dirt. Mineclonia villages build on pads.
+	-- Level each building site Mineclonia-style ("turnip", after upstream
+	-- mcl_util.create_ground_turnip + mcl_villages/foundation.lua):
+	--   1. terraced clearance above pad — the cut steps inward going up,
+	--      so slopes between buildings grade instead of standing as sheer
+	--      dirt strips;
+	--   2. two grass apron layers at pad level, each 2 blocks wider — a
+	--      pad on a slope reads as a grassy knoll, not a dirt pedestal;
+	--   3. a tapering root below the apron (one step narrower per layer),
+	--      filling only air so uphill terrain is never eaten;
+	--   4. any remaining air column under the footprint is packed with
+	--      dirt, then stone, so floors never hollow out.
 	local c_dirt = core.get_content_id("mcl_core:dirt")
-	local function flatten_site(bx, bz, w, d)
+	local c_stone = core.get_content_id("mcl_core:stone")
+	local c_grass_block = core.get_content_id("mcl_core:dirt_with_grass")
+	local c_podzol = core.get_content_id("mcl_core:podzol")
+	local surface_cid = c_grass_block
+	do
+		local ok, bd = pcall(core.get_biome_data, { x = cx, y = cy, z = cz })
+		if ok and bd then
+			local bn = core.get_biome_name(bd.biome) or ""
+			if bn:find("taiga") then surface_cid = c_podzol end
+		end
+	end
+
+	local function terraform_site(bx, bz, w, d)
 		local hw = math.floor(w / 2)
 		local hd = math.floor(d / 2)
-		for x = bx - hw - 3, bx - hw + w + 2 do
-			for z = bz - hd - 3, bz - hd + d + 2 do
-				for y = cy, math.min(cy + 11, area.MaxEdge.y) do
-					set(x, y, z, core.CONTENT_AIR)
+		local x0, x1 = bx - hw, bx - hw + w - 1
+		local z0, z1 = bz - hd, bz - hd + d - 1
+		for y = cy, math.min(cy + 11, area.MaxEdge.y) do
+			local r = (y == cy) and 0
+				or ((y <= cy + 3) and 3 or ((y <= cy + 7) and 2 or 1))
+			for x = x0 - r, x1 + r do
+				for z = z0 - r, z1 + r do
+					if area:contains(x, y, z) then
+						set(x, y, z, core.CONTENT_AIR)
+					end
 				end
-				local y = cy - 1
+			end
+		end
+		for layer = 0, 1 do
+			local r = 2 + layer * 2
+			local y = cy - layer
+			for x = x0 - r, x1 + r do
+				for z = z0 - r, z1 + r do
+					if area:contains(x, y, z)
+							and data[area:index(x, y, z)] == core.CONTENT_AIR then
+						set(x, y, z, surface_cid)
+					end
+				end
+			end
+		end
+		for layer = 0, 4 do
+			local r = 3 - layer  -- +3, +2, +1, 0, -1
+			local y = cy - 2 - layer
+			for x = x0 - r, x1 + r do
+				for z = z0 - r, z1 + r do
+					if area:contains(x, y, z)
+							and data[area:index(x, y, z)] == core.CONTENT_AIR then
+						set(x, y, z, c_dirt)
+					end
+				end
+			end
+		end
+		for x = x0, x1 do
+			for z = z0, z1 do
+				local y = cy - 7
+				local depth = 0
 				while y > area.MinEdge.y + 1
+						and area:contains(x, y, z)
 						and data[area:index(x, y, z)] == core.CONTENT_AIR do
-					set(x, y, z, c_dirt)
+					set(x, y, z, depth < 3 and c_dirt or c_stone)
+					depth = depth + 1
 					y = y - 1
 				end
 			end
 		end
 	end
 	for _, b in ipairs(buildings) do
-		flatten_site(cx + b.dx, cz + b.dz, b.w, b.d)
+		terraform_site(cx + b.dx, cz + b.dz, b.w, b.d)
 	end
-	flatten_site(cx, cz, 6, 6)  -- well pad
+	terraform_site(cx, cz, 6, 6)  -- well pad
+	-- farm site too (footprint only — its clearance must run before the
+	-- buildings place, or it would carve the butcher's west wall)
+	local fx, fz = cx, cz + 16
+	local fw = 4
+	terraform_site(fx, fz, fw * 2 + 1, fw * 2 + 1)
 
 	for _, b in ipairs(buildings) do
 		local rot = ({0, 90, 180, 270})[pr:next(1, 4)]
@@ -672,9 +735,8 @@ local function place_village(vm, area, data, cx, cy, cz, seed, p2data)
 	record_schem_box({x = cx, y = cy, z = cz}, schem_dir .. "/well.mts", 0, true)
 
 
-	-- Farm (south of the fountain, clear of all footprints)
-	local fx, fz = cx, cz + 16
-	local fw = 4
+	-- Farm (south of the fountain, clear of all footprints); site was
+	-- terraformed with the buildings above
 	fill(fx-fw, cy, fz-fw, fx+fw, cy, fz+fw, c_grass_path)
 	for row = -fw+1, fw-1, 2 do
 		for col = -fw+1, fw-1 do
@@ -739,9 +801,19 @@ local function place_village(vm, area, data, cx, cy, cz, seed, p2data)
 		end
 	end
 
-	-- Lamp posts at path intersections
+	-- Lamp posts at path intersections — pack any air under the post so a
+	-- lamp on a downhill slope doesn't stand on nothing
 	for _, lp in ipairs({{-8,-4},{8,4},{-4,8},{4,-8}}) do
 		local lp_pos = {x = cx + lp[1], y = cy, z = cz + lp[2]}
+		local lx, lz = lp_pos.x, lp_pos.z
+		local y = cy - 1
+		local depth = 0
+		while y > area.MinEdge.y + 1 and area:contains(lx, y, lz)
+				and data[area:index(lx, y, lz)] == core.CONTENT_AIR do
+			set(lx, y, lz, depth < 3 and c_dirt or c_stone)
+			depth = depth + 1
+			y = y - 1
+		end
 		core.place_schematic_on_vmanip(vm, lp_pos,
 			schem_dir .. "/lamp_1.mts", "0", nil, true,
 			{place_center_x = true, place_center_z = true})

@@ -139,6 +139,11 @@ end
 -- bounding box here; before the final set_data the callback merges the vm
 -- stores back inside those boxes.
 local pending_schem_boxes = {}
+-- Ground-ring refill rects: {x0, x1, y, z0, z1, surface_cid}. The blit
+-- writes the no_paths ring as air into the VM (not the table snapshot),
+-- so refilling must wait until after the vm->table merge at the end of
+-- the emerge callback.
+local pending_ground_rings = {}
 local schem_size_cache = {}
 local function record_schem_box(pos, schem_path, rot, centered_xz)
 	local size = schem_size_cache[schem_path]
@@ -652,16 +657,32 @@ local function place_village(vm, area, data, cx, cy, cz, seed, p2data)
 		end
 	end
 	local ok_sn, surface_name = pcall(core.get_name_from_content_id, surface_cid)
-	-- Every village .mts borders its ground layer with mcl_villages:no_paths
-	-- cells (plus one path_endpoint). The node isn't registered in our tree,
-	-- so the engine writes AIR there and the building ends up moated one row
-	-- into the pad. Replace them with the pad surface at placement time.
+	-- Every village .mts borders ALL of its layers with mcl_villages:no_paths
+	-- cells (plus one ground-level path_endpoint). Upstream registers those
+	-- nodes and deletes every instance with an LBM, so their final state is
+	-- plain air at every height — NOT a solid ring. Unregistered here, they
+	-- blit as air anyway; map them to air explicitly and let
+	-- fill_ground_ring() below restore the pad surface at ground level only
+	-- (replacing them with a solid node would wall each building in).
 	local no_path_replacements
 	if ok_sn then
 		no_path_replacements = {
-			["mcl_villages:no_paths"] = surface_name,
+			["mcl_villages:no_paths"] = "air",
 			["mcl_villages:path_endpoint"] = surface_name,
 		}
+	end
+	-- After a schematic places: any air cell it left at ground level inside
+	-- its footprint (the no_paths border ring) gets the pad surface back,
+	-- so the building sits flush in the pad with no trench. The actual fill
+	-- runs post-merge (see pending_ground_rings) because the blit writes
+	-- the vm, not this function's table snapshot.
+	local function fill_ground_ring(pos, w, d)
+		local hw, hd = math.floor(w / 2), math.floor(d / 2)
+		table.insert(pending_ground_rings, {
+			pos.x - hw, pos.x - hw + w - 1, pos.y,
+			pos.z - hd, pos.z - hd + d - 1,
+			surface_cid,
+		})
 	end
 
 	local sites = {}
@@ -735,14 +756,18 @@ local function place_village(vm, area, data, cx, cy, cz, seed, p2data)
 			tostring(rot), no_path_replacements, true,
 			{place_center_x = true, place_center_z = true})
 		record_schem_box(pos, mts_path, rot, true)
+		local W, D = b.w, b.d
+		if rot == 90 or rot == 270 then W, D = D, W end
+		fill_ground_ring(pos, W, D)
 	end
 
 	-- Meeting point: well/fountain
-	core.place_schematic_on_vmanip(vm,
-		{x = cx, y = cy, z = cz}, schem_dir .. "/well.mts",
-		"0", no_path_replacements, true,
+	local well_pos = {x = cx, y = cy, z = cz}
+	core.place_schematic_on_vmanip(vm, well_pos,
+		schem_dir .. "/well.mts", "0", no_path_replacements, true,
 		{place_center_x = true, place_center_z = true})
-	record_schem_box({x = cx, y = cy, z = cz}, schem_dir .. "/well.mts", 0, true)
+	record_schem_box(well_pos, schem_dir .. "/well.mts", 0, true)
+	fill_ground_ring(well_pos, 6, 6)
 
 
 	-- Farm (south of the fountain, clear of all footprints); site was
@@ -828,6 +853,7 @@ local function place_village(vm, area, data, cx, cy, cz, seed, p2data)
 			schem_dir .. "/lamp_1.mts", "0", no_path_replacements, true,
 			{place_center_x = true, place_center_z = true})
 		record_schem_box(lp_pos, schem_dir .. "/lamp_1.mts", 0, true)
+		fill_ground_ring(lp_pos, 1, 1)
 	end
 end
 
@@ -1492,6 +1518,7 @@ core.register_on_feature_placement(function(vm, hits)
 	local p2_modified = false
 	local placed_per_chunk = {}
 	pending_schem_boxes = {}
+	pending_ground_rings = {}
 
 	-- Minimum tree spacing is now enforced in the C++ engine via
 	-- min_spacing=5 on the zone definition (deterministic grid check,
@@ -1772,6 +1799,22 @@ core.register_on_feature_placement(function(vm, hits)
 				end
 			end
 			end
+			end
+		end
+	end
+
+	-- Ground-ring refill (no_paths ring cells): only AFTER the merge, or
+	-- the blit's air would overwrite the refill.
+	for _, r in ipairs(pending_ground_rings) do
+		for x = r[1], r[2] do
+			for z = r[4], r[5] do
+				if area:contains(x, r[3], z) then
+					local vi = area:index(x, r[3], z)
+					if data[vi] == core.CONTENT_AIR then
+						data[vi] = r[6]
+						modified = true
+					end
+				end
 			end
 		end
 	end

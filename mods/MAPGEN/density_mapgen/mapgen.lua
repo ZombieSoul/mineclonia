@@ -139,11 +139,6 @@ end
 -- bounding box here; before the final set_data the callback merges the vm
 -- stores back inside those boxes.
 local pending_schem_boxes = {}
--- Ground-ring refill rects: {x0, x1, y, z0, z1, surface_cid}. The blit
--- writes the no_paths ring as air into the VM (not the table snapshot),
--- so refilling must wait until after the vm->table merge at the end of
--- the emerge callback.
-local pending_ground_rings = {}
 local schem_size_cache = {}
 local function record_schem_box(pos, schem_path, rot, centered_xz)
 	local size = schem_size_cache[schem_path]
@@ -661,28 +656,15 @@ local function place_village(vm, area, data, cx, cy, cz, seed, p2data)
 	-- cells (plus one ground-level path_endpoint). Upstream registers those
 	-- nodes and deletes every instance with an LBM, so their final state is
 	-- plain air at every height — NOT a solid ring. Unregistered here, they
-	-- blit as air anyway; map them to air explicitly and let
-	-- fill_ground_ring() below restore the pad surface at ground level only
-	-- (replacing them with a solid node would wall each building in).
+	-- blit as air anyway; map them to air explicitly. The pad surface sits
+	-- one block below the schematic ground layer (see phase 2 below), so the
+	-- ring cells at ground level are simply open air above the pad.
 	local no_path_replacements
 	if ok_sn then
 		no_path_replacements = {
 			["mcl_villages:no_paths"] = "air",
 			["mcl_villages:path_endpoint"] = surface_name,
 		}
-	end
-	-- After a schematic places: any air cell it left at ground level inside
-	-- its footprint (the no_paths border ring) gets the pad surface back,
-	-- so the building sits flush in the pad with no trench. The actual fill
-	-- runs post-merge (see pending_ground_rings) because the blit writes
-	-- the vm, not this function's table snapshot.
-	local function fill_ground_ring(pos, w, d)
-		local hw, hd = math.floor(w / 2), math.floor(d / 2)
-		table.insert(pending_ground_rings, {
-			pos.x - hw, pos.x - hw + w - 1, pos.y,
-			pos.z - hd, pos.z - hd + d - 1,
-			surface_cid,
-		})
 	end
 
 	local sites = {}
@@ -725,18 +707,22 @@ local function place_village(vm, area, data, cx, cy, cz, seed, p2data)
 			circle_site(bx, bz, w, d, ext, y, core.CONTENT_AIR, false)
 		end
 	end
-	-- Phase 2: grass discs, tapering root, under-pack
+	-- Phase 2: grass discs, tapering root, under-pack. The pad surface
+	-- sits ONE BLOCK BELOW the schematic ground layer (cy): the buildings'
+	-- foundation edges are lined with stair blocks (the entrance steps),
+	-- which only read as steps if the ground is a step down — the
+	-- foundation forms a 1-block plinth and the stairs are the rise.
 	for _, s in ipairs(sites) do
 		local bx, bz, w, d = s.bx, s.bz, s.w, s.d
-		circle_site(bx, bz, w, d, 2, cy, surface_cid, false)
-		circle_site(bx, bz, w, d, 4, cy - 1, surface_cid, false)
+		circle_site(bx, bz, w, d, 2, cy - 1, surface_cid, false)
+		circle_site(bx, bz, w, d, 4, cy - 2, surface_cid, false)
 		for layer = 0, 4 do
-			circle_site(bx, bz, w, d, 3 - layer, cy - 2 - layer, c_dirt, true)
+			circle_site(bx, bz, w, d, 3 - layer, cy - 3 - layer, c_dirt, true)
 		end
 		local hw, hd = math.floor(w / 2), math.floor(d / 2)
 		for x = bx - hw, bx + hw do
 			for z = bz - hd, bz + hd do
-				local y = cy - 7
+				local y = cy - 8
 				local depth = 0
 				while y > area.MinEdge.y + 1 and area:contains(x, y, z)
 						and data[area:index(x, y, z)] == core.CONTENT_AIR do
@@ -756,9 +742,6 @@ local function place_village(vm, area, data, cx, cy, cz, seed, p2data)
 			tostring(rot), no_path_replacements, true,
 			{place_center_x = true, place_center_z = true})
 		record_schem_box(pos, mts_path, rot, true)
-		local W, D = b.w, b.d
-		if rot == 90 or rot == 270 then W, D = D, W end
-		fill_ground_ring(pos, W, D)
 	end
 
 	-- Meeting point: well/fountain
@@ -767,26 +750,26 @@ local function place_village(vm, area, data, cx, cy, cz, seed, p2data)
 		schem_dir .. "/well.mts", "0", no_path_replacements, true,
 		{place_center_x = true, place_center_z = true})
 	record_schem_box(well_pos, schem_dir .. "/well.mts", 0, true)
-	fill_ground_ring(well_pos, 6, 6)
 
 
 	-- Farm (south of the fountain, clear of all footprints); site was
-	-- terraformed with the buildings above
-	fill(fx-fw, cy, fz-fw, fx+fw, cy, fz+fw, c_grass_path)
+	-- terraformed with the buildings above. Sits on the pad surface, one
+	-- below the schematic ground layer like everything else.
+	fill(fx-fw, cy-1, fz-fw, fx+fw, cy-1, fz+fw, c_grass_path)
 	for row = -fw+1, fw-1, 2 do
 		for col = -fw+1, fw-1 do
-			set(fx+col, cy, fz+row, c_farmland)
-			set(fx+col, cy+1, fz+row, c_wheat ~= core.CONTENT_IGNORE and c_wheat or c_grass)
+			set(fx+col, cy-1, fz+row, c_farmland)
+			set(fx+col, cy, fz+row, c_wheat ~= core.CONTENT_IGNORE and c_wheat or c_grass)
 		end
 		for col = -fw+1, fw-1 do
-			set(fx+col, cy, fz+row+1, c_water)
+			set(fx+col, cy-1, fz+row+1, c_water)
 		end
 	end
 	for i = -fw, fw do
-		set(fx+i, cy+1, fz-fw, c_oak_fence)
-		set(fx+i, cy+1, fz+fw, c_oak_fence)
-		set(fx-fw, cy+1, fz+i, c_oak_fence)
-		set(fx+fw, cy+1, fz+i, c_oak_fence)
+		set(fx+i, cy, fz-fw, c_oak_fence)
+		set(fx+i, cy, fz+fw, c_oak_fence)
+		set(fx-fw, cy, fz+i, c_oak_fence)
+		set(fx+fw, cy, fz+i, c_oak_fence)
 	end
 
 	-- Job-site blocks (MC parity): professions whose workstation has no
@@ -820,11 +803,12 @@ local function place_village(vm, area, data, cx, cy, cz, seed, p2data)
 	for _, b in ipairs(buildings) do
 		local px, pz = cx + b.dx, cz + b.dz
 		while px ~= cx or pz ~= cz do
-			local cid = data[area:index(px, cy, pz)]
+			-- paths run on the pad surface, one below the schematic ground
+			local cid = data[area:index(px, cy - 1, pz)]
 			local n = safe_name(cid)
 			if n and (n:match("grass") or n:match("dirt") or n:match("podzol")
 					or n:match("coarse")) then
-				set(px, cy, pz, c_grass_path)
+				set(px, cy - 1, pz, c_grass_path)
 			end
 			if math.abs(px - cx) > math.abs(pz - cz) then
 				px = px + (cx > px and 1 or -1)
@@ -836,12 +820,12 @@ local function place_village(vm, area, data, cx, cy, cz, seed, p2data)
 		end
 	end
 
-	-- Lamp posts at path intersections — pack any air under the post so a
-	-- lamp on a downhill slope doesn't stand on nothing
+	-- Lamp posts at path intersections, standing on the pad surface; pack
+	-- any air under the post so a lamp on a downhill slope doesn't float
 	for _, lp in ipairs({{-8,-4},{8,4},{-4,8},{4,-8}}) do
-		local lp_pos = {x = cx + lp[1], y = cy, z = cz + lp[2]}
+		local lp_pos = {x = cx + lp[1], y = cy - 1, z = cz + lp[2]}
 		local lx, lz = lp_pos.x, lp_pos.z
-		local y = cy - 1
+		local y = cy - 2
 		local depth = 0
 		while y > area.MinEdge.y + 1 and area:contains(lx, y, lz)
 				and data[area:index(lx, y, lz)] == core.CONTENT_AIR do
@@ -853,7 +837,6 @@ local function place_village(vm, area, data, cx, cy, cz, seed, p2data)
 			schem_dir .. "/lamp_1.mts", "0", no_path_replacements, true,
 			{place_center_x = true, place_center_z = true})
 		record_schem_box(lp_pos, schem_dir .. "/lamp_1.mts", 0, true)
-		fill_ground_ring(lp_pos, 1, 1)
 	end
 end
 
@@ -1518,7 +1501,6 @@ core.register_on_feature_placement(function(vm, hits)
 	local p2_modified = false
 	local placed_per_chunk = {}
 	pending_schem_boxes = {}
-	pending_ground_rings = {}
 
 	-- Minimum tree spacing is now enforced in the C++ engine via
 	-- min_spacing=5 on the zone definition (deterministic grid check,
@@ -1799,22 +1781,6 @@ core.register_on_feature_placement(function(vm, hits)
 				end
 			end
 			end
-			end
-		end
-	end
-
-	-- Ground-ring refill (no_paths ring cells): only AFTER the merge, or
-	-- the blit's air would overwrite the refill.
-	for _, r in ipairs(pending_ground_rings) do
-		for x = r[1], r[2] do
-			for z = r[4], r[5] do
-				if area:contains(x, r[3], z) then
-					local vi = area:index(x, r[3], z)
-					if data[vi] == core.CONTENT_AIR then
-						data[vi] = r[6]
-						modified = true
-					end
-				end
 			end
 		end
 	end

@@ -324,11 +324,15 @@ rather than dirt pedestals with sheer cut strips between them.
 
 ## Round mounds + ground-ring replacement (commit c4bcbb1ada)
 
-Two pad artifacts fixed: (1) every village .mts outlines its ground
-layer with `mcl_villages:no_paths` cells (plus one `path_endpoint`);
-the node isn't registered in this tree, so the engine wrote AIR there
-and moated each building one row into the pad — placements now pass
-`replacements` mapping those names to the biome pad surface. (2) The
+Two pad artifacts fixed: (1) every village .mts outlines ALL of its
+layers with `mcl_villages:no_paths` cells (plus one ground-level
+`path_endpoint`); upstream deletes every instance with an LBM, so the
+correct replacement is plain air — replacing them with a solid node
+walls each building in at door height. The ground ring is restored to
+the pad surface by a post-merge refill (pending_ground_rings): the blit
+writes air into the vm, so the refill must run after the vm->table
+merge or it reads stale state and the merge reinstates the trench.
+(2) The
 square air-only aprons looked like straight-edged shelves over grades;
 site terraforming is now two-phase (round terraced clearance for all
 sites, then round grass discs +2/+4 with an air-only tapering root and

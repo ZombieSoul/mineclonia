@@ -309,3 +309,15 @@ regenerate a layout the previous session excluded.
 Test-placement hygiene: never run oracle/sandbox placements inside the
 live world — a leftover test pile read exactly like a generation bug
 (a "house" on the village well) and cost a full chunk-regen cycle.
+
+## Site leveling (commit 9cc34ca982)
+
+Building sites use the upstream "turnip" shape instead of flat pads:
+terraced clearance above pad level, two biome-correct grass apron
+layers at pad level widening outward (+2, +4), a tapering dirt root
+below the apron that only fills air, and a dirt-then-stone pack under
+the footprint. Farm and well sites get the same treatment; all site
+clearance runs before any building placement (the farm's clearance
+ring reaches the butcher's west wall, so ordering matters). Lamp posts
+get a dirt/stone under-fill. On slopes this reads as grassy knolls
+rather than dirt pedestals with sheer cut strips between them.

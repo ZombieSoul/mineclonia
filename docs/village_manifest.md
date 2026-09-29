@@ -348,3 +348,15 @@ at cy-1/cy-2, taper below that, paths/farm/lamp posts on the pad, and
 the buildings on the plinth so each door sits up two rises (stair,
 then floor edge) as authored. The no_paths ground ring at the schematic
 ground layer is open air above the pad — no refill needed.
+
+## Core grading + endpoint air (commit c7d2714ea4)
+
+Phase 2.5 grades the entire village core (anchor +/-28) down to the pad
+plane at cy-1 before any building places: columns whose surface pokes
+above the pad are cut, so no strips or ridges remain between buildings
+and every stair approach is uniform. path_endpoint markers map to air
+(a solid node there read as one leftover block at the foot of the
+entrance steps). The farm interior is all farmland with water channels
+(no path rows between plots). Building foundations rebuild at cy over
+the graded plane; verified 52/54 entrance stairs proud (the two covered
+carry the library's own flower pots).

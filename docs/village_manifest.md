@@ -338,3 +338,13 @@ site terraforming is now two-phase (round terraced clearance for all
 sites, then round grass discs +2/+4 with an air-only tapering root and
 the dirt-stone under-pack, then placements), so mounds read as round
 knolls and later sites can't carve earlier ones.
+
+## Plinth pads (commit c866afc243)
+
+The buildings' foundation edges are lined with stair blocks in the
+schematics — entrance steps for a 1-block plinth. The pad surface
+therefore sits ONE BLOCK BELOW the schematic ground layer (cy): discs
+at cy-1/cy-2, taper below that, paths/farm/lamp posts on the pad, and
+the buildings on the plinth so each door sits up two rises (stair,
+then floor edge) as authored. The no_paths ground ring at the schematic
+ground layer is open air above the pad — no refill needed.

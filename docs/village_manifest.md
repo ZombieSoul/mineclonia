@@ -292,3 +292,20 @@ placement therefore MUST record its box (see `record_schem_box` in
 mapgen.lua) so the callback can merge it back before `set_data` —
 otherwise the placement is silently erased. Table-based placements
 (blueprints) are unaffected.
+
+## Structure exclusion (commit 9f9da8ea24)
+
+All overworld surface structures (villages, ruined portals, desert
+temples/wells, igloos, shipwrecks) record their anchors in a shared
+in-session registry and refuse to place within 100 blocks of any
+recorded anchor, whichever places second. Villages also refuse within
+100 of non-village structures (a portal that generated earlier is no
+longer padded over). Trees (40), spikes/boulders (100) keep their
+village-only checks. Limitation: the registry is per-server-session;
+because zone candidates and rotations are seed-deterministic, a fresh
+world reproduces the same exclusions, but a hand-edited area can
+regenerate a layout the previous session excluded.
+
+Test-placement hygiene: never run oracle/sandbox placements inside the
+live world — a leftover test pile read exactly like a generation bug
+(a "house" on the village well) and cost a full chunk-regen cycle.

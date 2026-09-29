@@ -1350,18 +1350,43 @@ end
 local village_anchors = rawget(_G, "village_anchors") or {}
 rawset(_G, "village_anchors", village_anchors)
 local VILLAGE_MIN_DIST = 100
-local function village_too_close(x, z, min_dist)
+
+-- Shared anchor registry for all overworld surface structures (villages,
+-- ruined portals, desert temples/wells, igloos, shipwrecks). Whichever
+-- structure places second in a session checks this table and skips, so
+-- structures never generate on top of each other. Nether/end zones don't
+-- participate: their coordinates are independent of overworld x/z.
+local structure_anchors = rawget(_G, "structure_anchors") or {}
+rawset(_G, "structure_anchors", structure_anchors)
+
+local function record_structure_anchor(zone, x, z)
+	structure_anchors[zone .. "|" .. x .. "|" .. z] = true
+	if zone == "village" then
+		village_anchors[x .. "|" .. z] = true
+	end
+end
+
+-- True if a recorded structure anchor sits within min_dist of (x, z).
+-- ignore_zone: don't count that zone's own anchors (e.g. a ruined portal
+-- keeps checking villages but not other portals). want_zone: count ONLY
+-- that zone (the village-only checks used by trees/spikes/boulders).
+local function anchor_too_close(x, z, min_dist, ignore_zone, want_zone)
 	local md = min_dist or VILLAGE_MIN_DIST
-	for key, _ in pairs(village_anchors) do
-		local ax, az = key:match("^(%-?%d+)|(%-?%d+)$")
-		if ax then
+	md = md * md
+	for key, _ in pairs(structure_anchors) do
+		local zone, ax, az = key:match("^(%a+)|(%-?%d+)|(%-?%d+)$")
+		if zone and zone ~= ignore_zone and (not want_zone or zone == want_zone) then
 			local dx, dz = x - tonumber(ax), z - tonumber(az)
-			if dx * dx + dz * dz < md * md then
+			if dx * dx + dz * dz < md then
 				return true
 			end
 		end
 	end
 	return false
+end
+
+local function village_too_close(x, z, min_dist)
+	return anchor_too_close(x, z, min_dist, nil, "village")
 end
 
 local function log_place(zone, x, y, z)
@@ -1450,8 +1475,10 @@ core.register_on_feature_placement(function(vm, hits)
 			end
 			local surf_idx = area:index(hit.x, hit.y, hit.z)
 			if data[surf_idx] ~= c_sand then goto next_hit end
+			if anchor_too_close(hit.x, hit.z, nil, "desert_well") then goto next_hit end
 
 			blueprints.place(vm, area, data, hit.x, hit.y, hit.z, "desert_well")
+			record_structure_anchor("desert_well", hit.x, hit.z)
 			placed_per_chunk[hit.zone] = true log_place(hit.zone, hit.x, hit.y, hit.z) modified = true
 
 		elseif hit.zone == "nether_fortress" then
@@ -1474,27 +1501,34 @@ core.register_on_feature_placement(function(vm, hits)
 			if biome_name ~= "desert" then goto next_hit end
 			local surf_idx = area:index(hit.x, hit.y, hit.z)
 			if data[surf_idx] ~= c_sand then goto next_hit end
+			if anchor_too_close(hit.x, hit.z, nil, "desert_temple") then goto next_hit end
 
 			blueprints.place(vm, area, data, hit.x, hit.y, hit.z, "desert_temple")
+			record_structure_anchor("desert_temple", hit.x, hit.z)
 			placed_per_chunk[hit.zone] = true log_place(hit.zone, hit.x, hit.y, hit.z) modified = true
 
 		elseif hit.zone == "ruined_portal" then
 			-- Ruined portals appear in any overworld biome on solid ground.
-			-- Accept any non-air, non-water surface.
+			-- Accept any non-air, non-water surface; stay clear of other
+			-- structures (a portal inside a village reads as wreckage).
 			local surf_idx = area:index(hit.x, hit.y, hit.z)
 			local surf_cid = data[surf_idx]
 			if surf_cid == core.CONTENT_AIR or surf_cid == c_water
 					or surf_cid == core.CONTENT_IGNORE then
 				goto next_hit
 			end
+			if anchor_too_close(hit.x, hit.z, nil, "ruined_portal") then goto next_hit end
 
 			blueprints.place(vm, area, data, hit.x, hit.y, hit.z, "ruined_portal")
+			record_structure_anchor("ruined_portal", hit.x, hit.z)
 			placed_per_chunk[hit.zone] = true log_place(hit.zone, hit.x, hit.y, hit.z) modified = true
 
 		elseif hit.zone == "igloo" then
 			local surf_idx = area:index(hit.x, hit.y, hit.z)
 			if data[surf_idx] ~= c_snowblock then goto next_hit end
+			if anchor_too_close(hit.x, hit.z, nil, "igloo") then goto next_hit end
 			blueprints.place(vm, area, data, hit.x, hit.y, hit.z, "igloo")
+			record_structure_anchor("igloo", hit.x, hit.z)
 			placed_per_chunk[hit.zone] = true log_place(hit.zone, hit.x, hit.y, hit.z) modified = true
 
 		elseif hit.zone == "shipwreck" then
@@ -1502,7 +1536,9 @@ core.register_on_feature_placement(function(vm, hits)
 			local surf_cid = data[surf_idx]
 			if surf_cid ~= c_sand and surf_cid ~= c_gravel
 					and surf_cid ~= c_water then goto next_hit end
+			if anchor_too_close(hit.x, hit.z, nil, "shipwreck") then goto next_hit end
 			place_shipwreck(vm, area, data, hit.x, hit.y, hit.z, hit.seed)
+			record_structure_anchor("shipwreck", hit.x, hit.z)
 			placed_per_chunk[hit.zone] = true log_place(hit.zone, hit.x, hit.y, hit.z) modified = true
 
 		elseif hit.zone == "ice_spike" or hit.zone == "boulder" then
@@ -1525,12 +1561,12 @@ core.register_on_feature_placement(function(vm, hits)
 					and surf_cid ~= c_coarse_dirt then
 				goto next_hit
 			end
-			if village_too_close(hit.x, hit.z) then
-				goto next_hit -- another village placed nearby (rescan/re-emerge)
+			if anchor_too_close(hit.x, hit.z) then
+				goto next_hit -- any structure (village or otherwise) within 100
 			end
 			place_village(vm, area, data, hit.x, hit.y, hit.z, hit.seed, param2_data)
 			p2_modified = true
-			village_anchors[hit.x .. "|" .. hit.z] = true
+			record_structure_anchor("village", hit.x, hit.z)
 			placed_per_chunk[hit.zone] = true log_place(hit.zone, hit.x, hit.y, hit.z) modified = true
 
 		elseif hit.zone == "end_city" then

@@ -132,6 +132,32 @@ local function get_schematic_offset_y(schem_path)
 	return offset
 end
 
+-- place_schematic_on_vmanip writes the vm's node/param2 stores directly,
+-- but the emerge callback edits its own get_data() snapshots and restores
+-- them at the end (vm:set_data / vm:set_param2_data) — which erases every
+-- schematic write in the chunk. Each vm-direct placement records its
+-- bounding box here; before the final set_data the callback merges the vm
+-- stores back inside those boxes.
+local pending_schem_boxes = {}
+local schem_size_cache = {}
+local function record_schem_box(pos, schem_path, rot, centered_xz)
+	local size = schem_size_cache[schem_path]
+	if not size then
+		local schem = core.read_schematic(schem_path, {})
+		size = (schem and schem.size) or { x = 1, y = 1, z = 1 }
+		schem_size_cache[schem_path] = size
+	end
+	local sx, sz = size.x, size.z
+	if rot == 90 or rot == 270 then sx, sz = sz, sx end
+	local x0 = centered_xz and (pos.x - math.floor(sx / 2)) or pos.x
+	local z0 = centered_xz and (pos.z - math.floor(sz / 2)) or pos.z
+	table.insert(pending_schem_boxes, {
+		x0, x0 + sx - 1,
+		pos.y, pos.y + size.y - 1,
+		z0, z0 + sz - 1,
+	})
+end
+
 ----------------------------------------------------------------------
 -- Structure placement helpers
 ----------------------------------------------------------------------
@@ -629,12 +655,13 @@ local function place_village(vm, area, data, cx, cy, cz, seed, p2data)
 	flatten_site(cx, cz, 6, 6)  -- well pad
 
 	for _, b in ipairs(buildings) do
-		local rot_str = tostring(({0, 90, 180, 270})[pr:next(1, 4)])
-		core.place_schematic_on_vmanip(vm,
-			{x = cx + b.dx, y = cy, z = cz + b.dz},
-			schem_dir .. "/" .. b.mts,
-			rot_str, nil, true,
+		local rot = ({0, 90, 180, 270})[pr:next(1, 4)]
+		local pos = { x = cx + b.dx, y = cy, z = cz + b.dz }
+		local mts_path = schem_dir .. "/" .. b.mts
+		core.place_schematic_on_vmanip(vm, pos, mts_path,
+			tostring(rot), nil, true,
 			{place_center_x = true, place_center_z = true})
+		record_schem_box(pos, mts_path, rot, true)
 	end
 
 	-- Meeting point: well/fountain
@@ -642,6 +669,7 @@ local function place_village(vm, area, data, cx, cy, cz, seed, p2data)
 		{x = cx, y = cy, z = cz}, schem_dir .. "/well.mts",
 		"0", nil, true,
 		{place_center_x = true, place_center_z = true})
+	record_schem_box({x = cx, y = cy, z = cz}, schem_dir .. "/well.mts", 0, true)
 
 
 	-- Farm (south of the fountain, clear of all footprints)
@@ -713,10 +741,11 @@ local function place_village(vm, area, data, cx, cy, cz, seed, p2data)
 
 	-- Lamp posts at path intersections
 	for _, lp in ipairs({{-8,-4},{8,4},{-4,8},{4,-8}}) do
-		core.place_schematic_on_vmanip(vm,
-			{x = cx + lp[1], y = cy, z = cz + lp[2]},
+		local lp_pos = {x = cx + lp[1], y = cy, z = cz + lp[2]}
+		core.place_schematic_on_vmanip(vm, lp_pos,
 			schem_dir .. "/lamp_1.mts", "0", nil, true,
 			{place_center_x = true, place_center_z = true})
+		record_schem_box(lp_pos, schem_dir .. "/lamp_1.mts", 0, true)
 	end
 end
 
@@ -1355,6 +1384,7 @@ core.register_on_feature_placement(function(vm, hits)
 	local modified = false
 	local p2_modified = false
 	local placed_per_chunk = {}
+	pending_schem_boxes = {}
 
 	-- Minimum tree spacing is now enforced in the C++ engine via
 	-- min_spacing=5 on the zone definition (deterministic grid check,
@@ -1401,10 +1431,14 @@ core.register_on_feature_placement(function(vm, hits)
 			local trunk_offset = get_schematic_offset_y(schem_path)
 			local place_pos = { x = hit.x, y = hit.y - trunk_offset, z = hit.z }
 
-			core.place_schematic_on_vmanip(vm, place_pos, schem_path, "random",
+			-- Lua picks the rotation (not "random") so the placement box
+			-- recorded below is exact.
+			local tree_rot = ({0, 90, 180, 270})[pr:next(1, 4)]
+			core.place_schematic_on_vmanip(vm, place_pos, schem_path, tree_rot,
 				nil, false,
 				{ place_center_x = true, place_center_y = false,
 				  place_center_z = true })
+			record_schem_box(place_pos, schem_path, tree_rot, true)
 
 		elseif hit.zone == "desert_well" then
 			local pos = { x = hit.x, y = hit.y, z = hit.z }
@@ -1594,6 +1628,34 @@ core.register_on_feature_placement(function(vm, hits)
 			end
 		end
 		::next_hit::
+	end
+
+	-- Merge vm-direct schematic writes back into the table snapshots:
+	-- inside each recorded box, copy cells where the vm differs from the
+	-- snapshot (i.e. the schematic wrote there — any other cell is
+	-- identical in both stores, so loose boxes are harmless).
+	if #pending_schem_boxes > 0 then
+		local vmdata = vm:get_data()
+		local vmp2 = vm:get_param2_data()
+		for _, box in ipairs(pending_schem_boxes) do
+			for x = box[1], box[2] do
+			for y = box[3], box[4] do
+			for z = box[5], box[6] do
+				if area:contains(x, y, z) then
+					local vi = area:index(x, y, z)
+					if vmdata[vi] ~= data[vi] then
+						data[vi] = vmdata[vi]
+						modified = true
+					end
+					if vmp2[vi] ~= param2_data[vi] then
+						param2_data[vi] = vmp2[vi]
+						p2_modified = true
+					end
+				end
+			end
+			end
+			end
+		end
 	end
 
 	if modified then

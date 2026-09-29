@@ -663,7 +663,10 @@ local function place_village(vm, area, data, cx, cy, cz, seed, p2data)
 	if ok_sn then
 		no_path_replacements = {
 			["mcl_villages:no_paths"] = "air",
-			["mcl_villages:path_endpoint"] = surface_name,
+			-- path_endpoint sits right at the path junction in front of a
+			-- door; solid here reads as one leftover block at the foot of
+			-- the entrance steps. Air like the ring; the pad is below.
+			["mcl_villages:path_endpoint"] = "air",
 		}
 	end
 
@@ -734,6 +737,37 @@ local function place_village(vm, area, data, cx, cy, cz, seed, p2data)
 		end
 	end
 
+	-- Phase 2.5: grade the whole village core down to the pad plane.
+	-- Natural columns whose surface pokes above the pad read as random
+	-- strips and ridges between buildings, and make stair approaches
+	-- uneven (pad on one side of a building, bump on the other). Cut
+	-- every column whose top sits at cy or above down to cy-1; buildings
+	-- rebuild their foundations when they place after this.
+	local grade_half = 28
+	for gx = cx - grade_half, cx + grade_half do
+		for gz = cz - grade_half, cz + grade_half do
+			local top = nil
+			for y = cy + 10, cy, -1 do
+				if area:contains(gx, y, gz)
+						and data[area:index(gx, y, gz)] ~= core.CONTENT_AIR then
+					top = y
+					break
+				end
+			end
+			if top then
+				for y = cy, top do
+					if area:contains(gx, y, gz) then
+						data[area:index(gx, y, gz)] = core.CONTENT_AIR
+					end
+				end
+				if area:contains(gx, cy - 1, gz)
+						and data[area:index(gx, cy - 1, gz)] == core.CONTENT_AIR then
+					data[area:index(gx, cy - 1, gz)] = surface_cid
+				end
+			end
+		end
+	end
+
 	for _, b in ipairs(buildings) do
 		local rot = ({0, 90, 180, 270})[pr:next(1, 4)]
 		local pos = { x = cx + b.dx, y = cy, z = cz + b.dz }
@@ -754,15 +788,18 @@ local function place_village(vm, area, data, cx, cy, cz, seed, p2data)
 
 	-- Farm (south of the fountain, clear of all footprints); site was
 	-- terraformed with the buildings above. Sits on the pad surface, one
-	-- below the schematic ground layer like everything else.
-	fill(fx-fw, cy-1, fz-fw, fx+fw, cy-1, fz+fw, c_grass_path)
+	-- below the schematic ground layer like everything else. Interior is
+	-- all farmland with water channels (MC-style) — path-colored border
+	-- rows between plots read as "dirt between the wheat".
+	for x = fx-fw, fx+fw do
+		for z = fz-fw, fz+fw do
+			set(x, cy-1, z, c_farmland)
+		end
+	end
 	for row = -fw+1, fw-1, 2 do
 		for col = -fw+1, fw-1 do
-			set(fx+col, cy-1, fz+row, c_farmland)
-			set(fx+col, cy, fz+row, c_wheat ~= core.CONTENT_IGNORE and c_wheat or c_grass)
-		end
-		for col = -fw+1, fw-1 do
 			set(fx+col, cy-1, fz+row+1, c_water)
+			set(fx+col, cy, fz+row, c_wheat ~= core.CONTENT_IGNORE and c_wheat or c_grass)
 		end
 	end
 	for i = -fw, fw do

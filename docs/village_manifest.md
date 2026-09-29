@@ -264,3 +264,31 @@ no lava).
   ALL directional param2 (stairs incl. corner variants, beds, doors,
   lanterns, wall torches) rotates with it.
 
+
+## Verification (2026-09-29, commit 12f166d0cf)
+
+Every building is verified cell-exact against the engine itself: a
+"purified oracle" places the same .mts at the same rotation into an
+air-cleared cube near the village, and the placed building is diffed
+against it (name + param2, positionally — no index math). Result at the
+time of writing: 6/6 buildings at 100% match, param2 diffs = 0, for all
+torches, doors (incl. hinge variants), beds, stairs and wall connections.
+
+Two harness rules that matter when re-running this check:
+
+- The oracle cube MUST be cleared to air before each placement. .mts
+  templates mark unwanted cells prob=0 ("never place"), so sequential
+  placements leave the previous file's blocks as ghosts and the diff
+  fills with false mismatches. Keep the oracle spot clear of other
+  structures (the village well corrupted one run).
+- `core.read_schematic().data` order is z-outer, y-middle, x-inner —
+  same as the .mts file. Positional oracle comparison avoids the index
+  math entirely.
+
+Known engine constraint this exposed: `place_schematic_on_vmanip`
+writes the vm stores directly, while the emerge callback edits its own
+`get_data()` snapshots and restores them at the end. Any vm-direct
+placement therefore MUST record its box (see `record_schem_box` in
+mapgen.lua) so the callback can merge it back before `set_data` —
+otherwise the placement is silently erased. Table-based placements
+(blueprints) are unaffected.

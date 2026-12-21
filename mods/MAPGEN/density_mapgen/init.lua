@@ -65,16 +65,18 @@ reg_biome("taiga", {
 	node_stone = "mcl_core:stone",
 	points = { temperature = -0.3, humidity = 0.5 },
 })
--- Snowy tundra via surface rules: snow caps flat ground, dirt for three
--- cells below, steep slopes shed the snow and show bare ground (fill).
+-- Snowy tundra: a snow-covered grass block on dirt, the ground of upstream's
+-- IcePlains and ColdTaiga (mcl_biomes: node_top dirt_with_grass_snow). It
+-- must not be a snow block: upstream's find_surface() takes a full block of
+-- snow for a cover and builds one level lower, which set the buildings of a
+-- shore village into the water (2026-12-19). The snow layer upstream puts
+-- on top (node_dust) is left out. The igloo gate in mapgen.lua (the mapgen
+-- Lua state) names the same node.
+local snow_ground = "mcl_core:dirt_with_grass_snow"
 reg_biome("snowy_tundra", {
+	node_top = snow_ground, node_filler = "mcl_core:dirt",
 	node_stone = "mcl_core:stone",
 	points = { temperature = -0.7, humidity = 0.1 },
-	depth_filler = 3,
-	surface_rules = {
-		{ block = "mcl_core:snowblock", depth_max = 0, slope = "flat" },
-		{ block = "mcl_core:dirt", depth_min = 1, depth_max = 3 },
-	},
 })
 -- Beach via surface rules: gravel where the surface is underwater,
 -- dry sand above the waterline.
@@ -194,6 +196,19 @@ reg_biome("end_barrens", {
 -- Dimension registrations
 ----------------------------------------------------------------------
 
+-- Ground a village may be founded on: the generator's own list, so the
+-- village zone and the generator can never disagree about a site.
+local village_surfaces = { "mcl_core:dirt_with_grass", "mcl_core:podzol", "mcl_core:coarse_dirt" }
+do
+	local modpath = minetest.get_modpath("mcl_villages")
+	if modpath then
+		local ok, list = pcall(dofile, modpath .. "/surfaces.lua")
+		if ok and type(list) == "table" then
+			village_surfaces = list
+		end
+	end
+end
+
 -- Overworld: rolling hills with caves, biomes, water at sea level
 minetest.register_dimension("overworld", {
 	mapgen = "density",
@@ -243,6 +258,13 @@ minetest.register_dimension("overworld", {
 			where = { type = "constant", value = 1.0 },
 			probability = 0.04,        -- per-column: ~256 candidates/chunk
 			min_spacing = 5,           -- engine enforces ≥5 blocks between trunks
+			-- The ground of the biomes that carry trees (biome_trees in
+			-- mapgen.lua), and never under water: without these two gates the
+			-- scan offered lake floors and shore lines too, and trees stood in
+			-- the water (2026-12-19).
+			surface_nodes = { "mcl_core:dirt_with_grass", "mcl_core:podzol",
+				snow_ground, "mcl_core:coarse_dirt" },
+			no_water_above = true,
 			-- per_chunk defaults to false
 		},
 		-- Everything below is a STRUCTURE: per_chunk = true, at most ONE per chunk.
@@ -273,7 +295,7 @@ minetest.register_dimension("overworld", {
 		{
 			name = "igloo",
 			where = { type = "constant", value = 1.0 },
-			surface_nodes = { "mcl_core:snowblock" },
+			surface_nodes = { snow_ground },
 			per_chunk = true,
 			chunk_grid_spacing = 7,    -- MC spacing=32
 			probability = 0.4,
@@ -289,7 +311,9 @@ minetest.register_dimension("overworld", {
 		{
 			name = "village",
 			where = { type = "constant", value = 1.0 },
-			surface_nodes = { "mcl_core:dirt_with_grass", "mcl_core:podzol", "mcl_core:coarse_dirt" },
+			-- Ground upstream's generator accepts; the dispatch gate in
+			-- mapgen.lua reads the same file.
+			surface_nodes = village_surfaces,
 			per_chunk = true,
 			chunk_grid_spacing = 3,    -- proven value: villages placed reliably at
 			                           -- this spacing across both blueprint eras
@@ -297,22 +321,28 @@ minetest.register_dimension("overworld", {
 			probability = 0.7,         -- 70% of eligible chunks
 		},
 		{
-			-- Ice spikes: snowy tundra. Per-column zone (not
+			-- Ice spikes: snowy tundra (upstream: IcePlainsSpikes, on snow
+			-- and snow-covered grass). Per-column zone (not
 			-- register_decoration) so the dispatch can keep them out of
 			-- village sites - spikes punched through village buildings.
+			-- The engine applies surface_nodes and biomes to per-column
+			-- zones as well; until 2026-12-19 it did not, and spikes grew
+			-- in every biome, under water and in caves.
 			name = "ice_spike",
 			where = { type = "constant", value = 1.0 },
-			surface_nodes = { "mcl_core:snowblock" },
+			surface_nodes = { snow_ground },
 			biomes = { "snowy_tundra" },
+			no_water_above = true,
 			probability = 0.006,
 			min_spacing = 9,
 		},
 		{
-			-- Mossy boulders: taiga.
+			-- Mossy boulders: taiga (upstream: MegaTaiga).
 			name = "boulder",
 			where = { type = "constant", value = 1.0 },
 			surface_nodes = { "mcl_core:podzol", "mcl_core:dirt", "mcl_core:coarse_dirt" },
 			biomes = { "taiga" },
+			no_water_above = true,
 			probability = 0.001,
 			min_spacing = 10,
 		},
@@ -836,7 +866,7 @@ minetest.register_decoration({
 -- Fern: taiga and snowy
 minetest.register_decoration({
 	deco_type = "simple", decoration = "mcl_flowers:fern",
-	place_on = {"mcl_core:podzol", "mcl_core:dirt_with_grass"},
+	place_on = {"mcl_core:podzol", "mcl_core:dirt_with_grass", snow_ground},
 	biomes = {"taiga", "snowy_tundra"},
 	fill_ratio = 0.3, height = 1,
 })
@@ -1135,49 +1165,12 @@ if mcl_mobspawners and mcl_mobspawners.setup_spawner then
 	})
 end
 
--- Villager spawning. The mcl_levelgen_shim now provides a real in-memory
--- POI registry (insert/get/remove/nearest), so villager AI can claim job
--- sites and beds without crashing. Villagers wander villages, trade, and
--- claim sites; heat/section mob-cap queries remain no-ops (proximity caps
--- apply instead). Spawned near village grass paths on top of cobble.
-if mcl_mobs and mcl_mobs.spawn then
-	local villager_cap = 8  -- max villagers per village area
-	minetest.register_abm({
-		label = "Spawn villagers near villages",
-		-- Blueprint villages build cobble streets/buildings but no grass_path,
-		-- so anchor on cobble. The light + air checks keep spawns on open,
-		-- sunlit surface (never in dungeons).
-		nodenames = {"mcl_core:cobble"},
-		interval = 5,
-		chance = 4,
-		catch_up = false,
-		action = function(pos)
-			if pos.y < 0 then return end -- never in dungeons
-			if (minetest.get_node_light(pos) or 0) < 12 then return end
-			-- Count existing villagers nearby
-			local nearby = 0
-			for _, obj in ipairs(minetest.get_objects_inside_radius(pos, 32)) do
-				local ent = obj:get_luaentity()
-				if ent and ent.name == "mobs_mc:villager" then
-					nearby = nearby + 1
-				end
-			end
-			if nearby >= villager_cap then return end
-
-			-- Spawn on top of the cobble (villagers handle falling/walking);
-			-- the snow ABM buries village paths in cold biomes, so demanding
-			-- a pristine air pocket here never fires.
-			local spawn_pos = {x = pos.x, y = pos.y + 1, z = pos.z}
-			local node = minetest.get_node_or_nil(spawn_pos)
-			if node and node.name == "air" then
-				minetest.add_entity(spawn_pos, "mobs_mc:villager")
-			end
-		end,
-	})
-end
-
+-- Counted, not typed: the figure here was "12 biomes" for as long as the
+-- port has registered 18.
+local biome_count = 0
+for _ in pairs(minetest.registered_biomes) do biome_count = biome_count + 1 end
 minetest.log("action", "[density_mapgen] registered 3 density dimensions + " ..
-	"12 biomes + ores + decorations + dungeon loot + village villagers")
+	biome_count .. " biomes + ores + decorations + dungeon loot")
 
 -- Zone hits are logged by the mapgen callback as [MGDENSITY-ZONE] lines
 -- (the emerge-thread Lua state is separate from this env, so an in-memory

@@ -6,8 +6,8 @@
 -- errors. The engine's density-function system handles terrain/biome/features
 -- natively. The collected registrations are stored for future translation.
 
-mcl_levelgen = mcl_levelgen or {}
-mcl_biome_dispatch = mcl_biome_dispatch or {}
+mcl_levelgen = rawget(_G, "mcl_levelgen") or {}
+mcl_biome_dispatch = rawget(_G, "mcl_biome_dispatch") or {}
 
 -- mcl_villages replacement: the village mod was removed, but mob AI
 -- (villagers, iron golems, zombies) query a POI (point of interest) registry
@@ -15,7 +15,7 @@ mcl_biome_dispatch = mcl_biome_dispatch or {}
 -- functions the AI exercises; heat/section queries stay no-ops (mob caps
 -- fall back to proximity counts). Not persisted — after a restart villagers
 -- re-provisionalize their sites, which the AI handles gracefully.
-mcl_villages = mcl_villages or {}
+mcl_villages = rawget(_G, "mcl_villages") or {}
 
 mcl_villages.registered_pois = mcl_villages.registered_pois or {}
 function mcl_villages.register_poi(name, def)
@@ -657,7 +657,7 @@ end
 -- mcl_structures stub (used by mcl_portals, mcl_dungeons, etc.)
 ----------------------------------------------------------------------
 
-mcl_structures = mcl_structures or {}
+mcl_structures = rawget(_G, "mcl_structures") or {}
 
 function mcl_structures.register_structure(name, def)
 	-- No-op: structure registration collected for future use.
@@ -675,6 +675,38 @@ function mcl_structures.place_structure(pos, structure_name, rotation, ...)
 	if def and def.filenames then
 		core.place_schematic(pos, def.filenames[1], rotation or "0", {}, true)
 	end
+end
+
+-- Node constructors run on behalf of a structure (village chests, item
+-- frames, furnaces...). mcl_itemframes and friends branch on the flag
+-- so on_construct only initialises the inventory and spawns the entity.
+-- Same semantics as upstream mcl_structures.
+local is_structure_constructor = false
+
+function mcl_structures.is_structure_constructor()
+	return is_structure_constructor
+end
+
+-- Call on_construct on pos. Returns true if a constructor ran.
+function mcl_structures.init_node_construct(pos)
+	local node = core.get_node(pos)
+	local def = core.registered_nodes[node.name]
+	if def and def.on_construct then
+		is_structure_constructor = true
+		def.on_construct(pos)
+		is_structure_constructor = false
+		return true
+	end
+	return false
+end
+
+-- Construct every node matching `nodes` (names or group: tags) in the box.
+function mcl_structures.construct_nodes(p1, p2, nodes)
+	local nn = core.find_nodes_in_area(p1, p2, nodes)
+	for _, p in pairs(nn) do
+		mcl_structures.init_node_construct(p)
+	end
+	return nn
 end
 
 minetest.log("action", "[mcl_levelgen_shim] loaded")

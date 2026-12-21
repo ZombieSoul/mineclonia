@@ -81,13 +81,6 @@ local biome_trees = {
 -- In the mapgen env, core.get_modpath is available, so use mcl_core's path.
 local mcl_core_path = core.get_modpath("mcl_core")
 
--- Cache: schematic path → {trunk_offset_y, size_y}. The trunk offset is
--- the Y coordinate of the first trunk block in the schematic. Tree
--- schematics don't start their trunk at Y=0 — they have air/leaves below
--- it. We need to shift the placement position DOWN by this offset so the
--- trunk base sits flush on the ground surface.
-local schem_offset_cache = {}
-
 -- Resolve a tree-type name to a concrete schematic file path, picking
 -- deterministically from the list using the hit's seed.
 local function pick_schematic(tree_type, seed)
@@ -103,33 +96,19 @@ local function pick_schematic(tree_type, seed)
 	return mcl_core_path .. list[pr:next(1, #list)]
 end
 
--- Get the trunk-base Y offset for a schematic path. Reads the schematic
--- once, scans for the first trunk block in the center column, and caches
--- the result. Returns the Y offset to subtract from the placement position.
-local function get_schematic_offset_y(schem_path)
-	if schem_offset_cache[schem_path] then
-		return schem_offset_cache[schem_path]
+-- The cells a tree schematic fills, per schematic and rotation
+-- (tree_mask.lua), read once.
+local tree_mask = dofile(modpath .. "/tree_mask.lua")
+local tree_cells_cache = {}
+local function tree_cells(schem_path, rot)
+	local key = schem_path .. "/" .. rot
+	if tree_cells_cache[key] then
+		return tree_cells_cache[key]
 	end
 	local schem = core.read_schematic(schem_path, {})
-	if not schem or not schem.size or not schem.data then
-		schem_offset_cache[schem_path] = 0
-		return 0
-	end
-	local sx, sy, sz = schem.size.x, schem.size.y, schem.size.z
-	local cx, cz = math.floor(sx / 2), math.floor(sz / 2)
-	-- Scan the center column top-to-bottom for the first trunk block.
-	local offset = 0
-	for y = 0, sy - 1 do
-		local idx = (y * sz * sx + cz * sx + cx) + 1
-		local node = schem.data[idx]
-		local name = type(node) == "table" and node.name or tostring(node)
-		if name and name:match("tree") then
-			offset = y
-			break
-		end
-	end
-	schem_offset_cache[schem_path] = offset
-	return offset
+	local cells = (schem and schem.size) and tree_mask(schem, rot) or {}
+	tree_cells_cache[key] = cells
+	return cells
 end
 
 -- place_schematic_on_vmanip writes the vm's node/param2 stores directly,
@@ -139,6 +118,25 @@ end
 -- bounding box here; before the final set_data the callback merges the vm
 -- stores back inside those boxes.
 local pending_schem_boxes = {}
+-- Flat index -> the plant cleared there for a tree, until the callback
+-- has merged the tree's cells (see the end of the callback).
+local cleared_plants = {}
+-- Plants and huge mushrooms as content ids. The engine places the
+-- decorations before the feature callback, so either can already stand
+-- where a tree goes.
+local c_plant, c_shroom = {}, {}
+do
+	for name, def in pairs(core.registered_nodes) do
+		local groups = def.groups or {}
+		if def.walkable == false and (groups.plant or 0) > 0 then
+			c_plant[core.get_content_id(name)] = true
+		end
+		if name:find("mushroom_trunk", 1, true)
+				or name:find("mushroom_block", 1, true) then
+			c_shroom[core.get_content_id(name)] = true
+		end
+	end
+end
 local schem_size_cache = {}
 local function record_schem_box(pos, schem_path, rot, centered_xz)
 	local size = schem_size_cache[schem_path]
@@ -149,8 +147,8 @@ local function record_schem_box(pos, schem_path, rot, centered_xz)
 	end
 	local sx, sz = size.x, size.z
 	if rot == 90 or rot == 270 then sx, sz = sz, sx end
-	local x0 = centered_xz and (pos.x - math.floor(sx / 2)) or pos.x
-	local z0 = centered_xz and (pos.z - math.floor(sz / 2)) or pos.z
+	local x0 = centered_xz and (pos.x - math.floor((sx - 1) / 2)) or pos.x
+	local z0 = centered_xz and (pos.z - math.floor((sz - 1) / 2)) or pos.z
 	table.insert(pending_schem_boxes, {
 		x0, x0 + sx - 1,
 		pos.y, pos.y + size.y - 1,
@@ -163,6 +161,7 @@ end
 ----------------------------------------------------------------------
 local c_sandstone = core.get_content_id("mcl_core:sandstone")
 local c_sand = core.get_content_id("mcl_core:sand")
+local c_dirt = core.get_content_id("mcl_core:dirt")
 local c_water = core.get_content_id("mcl_core:water_source")
 local c_nether_brick = core.get_content_id("mcl_nether:nether_brick")
 local c_netherrack = core.get_content_id("mcl_nether:netherrack")
@@ -187,12 +186,12 @@ local c_rail = core.get_content_id("mcl_minecarts:rail")
 local c_prismarine = core.get_content_id("mcl_ocean:prismarine")
 local c_prismarine_dark = core.get_content_id("mcl_ocean:prismarine_dark")
 local c_sea_lantern = core.get_content_id("mcl_ocean:sea_lantern")
-local c_snowblock = core.get_content_id("mcl_core:snowblock")
+-- Ground of the snowy tundra (density_mapgen/init.lua, biome snowy_tundra):
+-- upstream's IcePlains and ColdTaiga, not a snow block.
+local c_snow_ground = core.get_content_id("mcl_core:dirt_with_grass_snow")
 local c_lava = core.get_content_id("mcl_core:lava_source")
 local c_cobble = core.get_content_id("mcl_core:cobble")
-local c_grass_path = core.get_content_id("mcl_core:grass_path")
 local c_grass = core.get_content_id("mcl_core:dirt_with_grass")
-local c_coarse_dirt = core.get_content_id("mcl_core:coarse_dirt")
 local c_podzol = core.get_content_id("mcl_core:podzol")
 local c_coalblock = core.get_content_id("mcl_core:stone_with_coal")
 local c_deepslate = core.get_content_id("mcl_deepslate:deepslate")
@@ -218,31 +217,13 @@ local c_nether_wart = core.get_content_id("mcl_nether:nether_wart")
 local c_soulsand = core.get_content_id("mcl_nether:soul_sand")
 local c_soul_soil = core.get_content_id("mcl_blackstone:soul_soil")
 local c_crimson_nylium = core.get_content_id("mcl_crimson:crimson_nylium")
-local c_oak_fence = core.get_content_id("mcl_fences:oak_fence")
--- Village building materials
-local c_oak_log = core.get_content_id("mcl_trees:tree_oak")
-local c_stair_oak = core.get_content_id("mcl_stairs:stair_oak")
-local c_glass_pane = core.get_content_id("mcl_panes:pane_natural")
-local c_cobble_wall = core.get_content_id("mcl_walls:cobble")
-local c_furnace = core.get_content_id("mcl_furnaces:furnace")
-local c_smoker = core.get_content_id("mcl_smoker:smoker")
-local c_grindstone = core.get_content_id("mcl_grindstone:grindstone")
-local c_lectern = core.get_content_id("mcl_lectern:lectern")
-local c_bed_white = core.get_content_id("mcl_beds:bed_white_bottom")
-local c_cauldron = core.get_content_id("mcl_cauldrons:cauldron")
-local c_composter = core.get_content_id("mcl_composters:composter")
-local c_barrel = core.get_content_id("mcl_barrels:barrel_closed")
-local c_stone_bricks = core.get_content_id("mcl_core:stonebrick")
-local c_smooth_stone = core.get_content_id("mcl_core:stone_smooth")
 -- Safe getter: returns CONTENT_IGNORE if node doesn't exist
 local function safe_cid(name)
 	local cid = core.get_content_id(name)
 	return cid
 end
 local c_hay = core.get_content_id("mcl_farming:hay_block")
-local c_wheat = core.get_content_id("mcl_farming:wheat")
 local c_carrot = core.get_content_id("mcl_farming:carrot")
-local c_farmland = core.get_content_id("mcl_farming:soil")
 local c_bell = core.get_content_id("mcl_bells:bell")
 local c_lantern = core.get_content_id("mcl_lanterns:lantern_floor")
 local c_polished_blackstone = core.get_content_id("mcl_blackstone:blackstone_polished")
@@ -597,284 +578,6 @@ local function place_ocean_monument(vm, area, data, cx, cy, cz)
 
 	-- Main guardian spawner in the center floor
 	set(cx, cy+1, cz, c_spawner)
-end
-
--- ============================================================================
--- VILLAGE — houses + meeting point + farms + paths, scattered around center
--- Minecraft villages cluster 4-8 buildings around a meeting point (bell).
--- Each house has a different style (small hut, large house, butchery, etc).
--- Paths radiate from the center. A crop farm patches wheat/carrots.
--- Uses the blueprint system for all building definitions.
--- ============================================================================
-local function place_village(vm, area, data, cx, cy, cz, seed, p2data)
-	local set = make_set(area, data)
-	local fill = make_fill(area, data)
-	local pr = PseudoRandom((seed or 0) % 1000000)
-
-	-- Building layout: .mts schematics from Mineclonia's own mcl_villages
-	-- (WTFPL/CC content authored for this engine). Placed via the engine's
-	-- native place_schematic_on_vmanip — no blueprint conversion, the
-	-- engine handles param2 rotation natively.
-	-- Offsets chosen so footprints don't overlap and writes stay within
-	-- anchor +/-26 (the C++ anchor scan keeps anchors >= 28 from the
-	-- emerged-area edge).
-	local schem_dir = core.get_modpath("density_mapgen") .. "/schematics/villages/"
-	local buildings = {
-		{dx=-14, dz=-14, mts="house_1_bed.mts", w=9, d=8},
-		{dx= 14, dz=-13, mts="house_2_bed.mts", w=11, d=8},
-		{dx=-16, dz= 12, mts="house_4_bed.mts", w=11, d=13},
-		{dx= 10, dz= 16, mts="butcher.mts", w=8, d=14},
-		{dx= 17, dz= -1, mts="library.mts", w=14, d=14},
-		{dx=  0, dz=-16, mts="weaponsmith.mts", w=11, d=9},
-	}
-	local well_mts = schem_dir .. "/well.mts"
-
-	-- Level each building site Mineclonia-style ("turnip", after upstream
-	-- mcl_util.create_ground_turnip + mcl_villages/foundation.lua). Two
-	-- phases so neighbors can't carve each other:
-	--   phase 1: round, terraced clearance above pad (wider near the
-	--     ground, so cuts grade instead of standing as sheer strips);
-	--   phase 2: round grass discs at pad level (+2, then +4 one lower),
-	--     a tapering dirt root below (one step narrower per layer, filling
-	--     only air), and a dirt-then-stone pack under the footprint.
-	-- All clearance and mounding runs BEFORE any building placement (the
-	-- farm's discs reach the butcher's west wall).
-	local c_dirt = core.get_content_id("mcl_core:dirt")
-	local c_stone = core.get_content_id("mcl_core:stone")
-	local c_grass_block = core.get_content_id("mcl_core:dirt_with_grass")
-	local c_podzol = core.get_content_id("mcl_core:podzol")
-	local surface_cid = c_grass_block
-	do
-		local ok, bd = pcall(core.get_biome_data, { x = cx, y = cy, z = cz })
-		if ok and bd then
-			local bn = core.get_biome_name(bd.biome) or ""
-			if bn:find("taiga") then surface_cid = c_podzol end
-		end
-	end
-	local ok_sn, surface_name = pcall(core.get_name_from_content_id, surface_cid)
-	-- Every village .mts borders ALL of its layers with mcl_villages:no_paths
-	-- cells (plus one ground-level path_endpoint). Upstream registers those
-	-- nodes and deletes every instance with an LBM, so their final state is
-	-- plain air at every height — NOT a solid ring. Unregistered here, they
-	-- blit as air anyway; map them to air explicitly. The pad surface sits
-	-- one block below the schematic ground layer (see phase 2 below), so the
-	-- ring cells at ground level are simply open air above the pad.
-	local no_path_replacements
-	if ok_sn then
-		no_path_replacements = {
-			["mcl_villages:no_paths"] = "air",
-			-- path_endpoint sits right at the path junction in front of a
-			-- door; solid here reads as one leftover block at the foot of
-			-- the entrance steps. Air like the ring; the pad is below.
-			["mcl_villages:path_endpoint"] = "air",
-		}
-	end
-
-	local sites = {}
-	for _, b in ipairs(buildings) do
-		sites[#sites + 1] = { bx = cx + b.dx, bz = cz + b.dz, w = b.w, d = b.d }
-	end
-	sites[#sites + 1] = { bx = cx, bz = cz, w = 6, d = 6 }  -- well
-	local fx, fz = cx, cz + 16
-	local fw = 4
-	sites[#sites + 1] = { bx = fx, bz = fz, w = fw * 2 + 1, d = fw * 2 + 1 }
-
-	local function base_radius(w, d)
-		return math.floor(math.max(w, d) / 2) + 1
-	end
-	-- circle over the footprint center covering it plus ext
-	local function circle_site(bx, bz, w, d, ext, y, cid, only_air)
-		local hw, hd = math.floor(w / 2), math.floor(d / 2)
-		local base = base_radius(w, d)
-		local r2 = (base + ext) * (base + ext)
-		for x = bx - hw - ext, bx + hw + ext do
-			for z = bz - hd - ext, bz + hd + ext do
-				local dx, dz = x - bx, z - bz
-				if dx * dx + dz * dz <= r2 and area:contains(x, y, z) then
-					local vi = area:index(x, y, z)
-					if not only_air or data[vi] == core.CONTENT_AIR then
-						data[vi] = cid
-					end
-				end
-			end
-		end
-	end
-
-	-- Phase 1: terraced round clearance
-	for _, s in ipairs(sites) do
-		local bx, bz, w, d = s.bx, s.bz, s.w, s.d
-		for y = cy + 1, math.min(cy + 11, area.MaxEdge.y) do
-			local dy = y - cy
-			local ext = (dy <= 2) and 4 or ((dy <= 4) and 3
-				or ((dy <= 6) and 2 or 1))
-			circle_site(bx, bz, w, d, ext, y, core.CONTENT_AIR, false)
-		end
-	end
-	-- Phase 2: grass discs, tapering root, under-pack. The pad surface
-	-- sits ONE BLOCK BELOW the schematic ground layer (cy): the buildings'
-	-- foundation edges are lined with stair blocks (the entrance steps),
-	-- which only read as steps if the ground is a step down — the
-	-- foundation forms a 1-block plinth and the stairs are the rise.
-	for _, s in ipairs(sites) do
-		local bx, bz, w, d = s.bx, s.bz, s.w, s.d
-		circle_site(bx, bz, w, d, 2, cy - 1, surface_cid, false)
-		circle_site(bx, bz, w, d, 4, cy - 2, surface_cid, false)
-		for layer = 0, 4 do
-			circle_site(bx, bz, w, d, 3 - layer, cy - 3 - layer, c_dirt, true)
-		end
-		local hw, hd = math.floor(w / 2), math.floor(d / 2)
-		for x = bx - hw, bx + hw do
-			for z = bz - hd, bz + hd do
-				local y = cy - 8
-				local depth = 0
-				while y > area.MinEdge.y + 1 and area:contains(x, y, z)
-						and data[area:index(x, y, z)] == core.CONTENT_AIR do
-					data[area:index(x, y, z)] = depth < 3 and c_dirt or c_stone
-					depth = depth + 1
-					y = y - 1
-				end
-			end
-		end
-	end
-
-	-- Phase 2.5: grade the whole village core down to the pad plane.
-	-- Natural columns whose surface pokes above the pad read as random
-	-- strips and ridges between buildings, and make stair approaches
-	-- uneven (pad on one side of a building, bump on the other). Cut
-	-- every column whose top sits at cy or above down to cy-1; buildings
-	-- rebuild their foundations when they place after this.
-	local grade_half = 28
-	for gx = cx - grade_half, cx + grade_half do
-		for gz = cz - grade_half, cz + grade_half do
-			local top = nil
-			for y = cy + 10, cy, -1 do
-				if area:contains(gx, y, gz)
-						and data[area:index(gx, y, gz)] ~= core.CONTENT_AIR then
-					top = y
-					break
-				end
-			end
-			if top then
-				for y = cy, top do
-					if area:contains(gx, y, gz) then
-						data[area:index(gx, y, gz)] = core.CONTENT_AIR
-					end
-				end
-				if area:contains(gx, cy - 1, gz)
-						and data[area:index(gx, cy - 1, gz)] == core.CONTENT_AIR then
-					data[area:index(gx, cy - 1, gz)] = surface_cid
-				end
-			end
-		end
-	end
-
-	for _, b in ipairs(buildings) do
-		local rot = ({0, 90, 180, 270})[pr:next(1, 4)]
-		local pos = { x = cx + b.dx, y = cy, z = cz + b.dz }
-		local mts_path = schem_dir .. "/" .. b.mts
-		core.place_schematic_on_vmanip(vm, pos, mts_path,
-			tostring(rot), no_path_replacements, true,
-			{place_center_x = true, place_center_z = true})
-		record_schem_box(pos, mts_path, rot, true)
-	end
-
-	-- Meeting point: well/fountain
-	local well_pos = {x = cx, y = cy, z = cz}
-	core.place_schematic_on_vmanip(vm, well_pos,
-		schem_dir .. "/well.mts", "0", no_path_replacements, true,
-		{place_center_x = true, place_center_z = true})
-	record_schem_box(well_pos, schem_dir .. "/well.mts", 0, true)
-
-
-	-- Farm (south of the fountain, clear of all footprints); site was
-	-- terraformed with the buildings above. Sits on the pad surface, one
-	-- below the schematic ground layer like everything else. Interior is
-	-- all farmland with water channels (MC-style) — path-colored border
-	-- rows between plots read as "dirt between the wheat".
-	for x = fx-fw, fx+fw do
-		for z = fz-fw, fz+fw do
-			set(x, cy-1, z, c_farmland)
-		end
-	end
-	for row = -fw+1, fw-1, 2 do
-		for col = -fw+1, fw-1 do
-			set(fx+col, cy-1, fz+row+1, c_water)
-			set(fx+col, cy, fz+row, c_wheat ~= core.CONTENT_IGNORE and c_wheat or c_grass)
-		end
-	end
-	for i = -fw, fw do
-		set(fx+i, cy, fz-fw, c_oak_fence)
-		set(fx+i, cy, fz+fw, c_oak_fence)
-		set(fx-fw, cy, fz+i, c_oak_fence)
-		set(fx+fw, cy, fz+i, c_oak_fence)
-	end
-
-	-- Job-site blocks (MC parity): professions whose workstation has no
-	-- dedicated building live outdoors near the farm (composter=farmer,
-	-- barrel=fisherman, cauldron=leatherworker). Butcher/library/weaponsmith
-	-- workstations are already inside their blueprints; their outdoor
-	-- duplicates were removed in the Phase 3 fold-in.
-	-- Each block snaps down to the local ground: terrain slopes under the
-	-- fixed cy, and a floating workstation is unreachable by villager
-	-- pathfinding (they abort the claim).
-	local jobsites = { c_composter, c_barrel, c_cauldron }
-	for i, cid in ipairs(jobsites) do
-		if cid ~= core.CONTENT_IGNORE then
-			local jx = fx - fw + (i - 1) * 2
-			local jz = fz + fw + 2
-			local jy = cy + 1
-			while jy > area.MinEdge.y + 1
-					and data[area:index(jx, jy - 1, jz)] == core.CONTENT_AIR do
-				jy = jy - 1
-			end
-			set(jx, jy, jz, cid)
-		end
-	end
-
-	-- Paths: L-shaped from each building to center (grass/dirt only)
-	local function safe_name(cid)
-		if cid == core.CONTENT_IGNORE then return nil end
-		local ok, name = pcall(core.get_name_from_content_id, cid)
-		return ok and name or nil
-	end
-	for _, b in ipairs(buildings) do
-		local px, pz = cx + b.dx, cz + b.dz
-		while px ~= cx or pz ~= cz do
-			-- paths run on the pad surface, one below the schematic ground
-			local cid = data[area:index(px, cy - 1, pz)]
-			local n = safe_name(cid)
-			if n and (n:match("grass") or n:match("dirt") or n:match("podzol")
-					or n:match("coarse")) then
-				set(px, cy - 1, pz, c_grass_path)
-			end
-			if math.abs(px - cx) > math.abs(pz - cz) then
-				px = px + (cx > px and 1 or -1)
-			elseif pz ~= cz then
-				pz = pz + (cz > pz and 1 or -1)
-			else
-				px = px + (cx > px and 1 or -1)
-			end
-		end
-	end
-
-	-- Lamp posts at path intersections, standing on the pad surface; pack
-	-- any air under the post so a lamp on a downhill slope doesn't float
-	for _, lp in ipairs({{-8,-4},{8,4},{-4,8},{4,-8}}) do
-		local lp_pos = {x = cx + lp[1], y = cy - 1, z = cz + lp[2]}
-		local lx, lz = lp_pos.x, lp_pos.z
-		local y = cy - 2
-		local depth = 0
-		while y > area.MinEdge.y + 1 and area:contains(lx, y, lz)
-				and data[area:index(lx, y, lz)] == core.CONTENT_AIR do
-			set(lx, y, lz, depth < 3 and c_dirt or c_stone)
-			depth = depth + 1
-			y = y - 1
-		end
-		core.place_schematic_on_vmanip(vm, lp_pos,
-			schem_dir .. "/lamp_1.mts", "0", no_path_replacements, true,
-			{place_center_x = true, place_center_z = true})
-		record_schem_box(lp_pos, schem_dir .. "/lamp_1.mts", 0, true)
-	end
 end
 
 -- ============================================================================
@@ -1522,12 +1225,46 @@ local function log_place(zone, x, y, z)
 		tostring(zone), x, y, z))
 end
 
+-- Villages aren't placed from this (mapgen) environment: the vendored
+-- mcl_villages generator builds them on the server thread, see the
+-- village branch of the dispatch below. Its request.lua is a stateless
+-- IPC enqueue that is safe to dofile from here.
+local enqueue_village
+local village_surface = {}
+do
+	local modpath = core.get_modpath("mcl_villages")
+	local list = { "mcl_core:dirt_with_grass", "mcl_core:podzol", "mcl_core:coarse_dirt" }
+	if modpath then
+		local ok, fn = pcall(dofile, modpath .. "/request.lua")
+		if ok and type(fn) == "function" then
+			enqueue_village = fn
+		else
+			core.log("warning", "[density_mapgen] mcl_villages present but its "
+				.. "request.lua could not be loaded: " .. tostring(fn))
+		end
+		-- Ground the generator accepts (same file the village zone's
+		-- surface_nodes come from), as content ids for the dispatch gate.
+		local ok_list, loaded = pcall(dofile, modpath .. "/surfaces.lua")
+		if ok_list and type(loaded) == "table" then
+			list = loaded
+		end
+	end
+	for _, name in ipairs(list) do
+		village_surface[core.get_content_id(name)] = true
+	end
+end
+
 core.register_on_feature_placement(function(vm, hits)
-	-- Diagnostic: log each zone hit (emerge-thread Lua state is separate from
-	-- the server env, so tally via server.log grep [MGDENSITY-ZONE]).
+	-- Diagnostic: log each zone hit with the ground node the engine's gates
+	-- judged it on (hit.ground: decided before the decorations ran) and its
+	-- biome. The emerge-thread Lua state is separate from the server env, so
+	-- tally via server.log grep [MGDENSITY-ZONE]; mcp_server/check_zone_hits.sh
+	-- audits the lines.
 	for _, hit in ipairs(hits) do
-		minetest.log("action", ("[MGDENSITY-ZONE] zone=%s at (%d,%d,%d)"):format(
-			tostring(hit.zone), hit.x, hit.y, hit.z))
+		local bdata = core.get_biome_data({ x = hit.x, y = hit.y, z = hit.z })
+		local biome = bdata and core.get_biome_name(bdata.biome) or "?"
+		minetest.log("action", ("[MGDENSITY-ZONE] zone=%s at (%d,%d,%d) ground=%s biome=%s"):format(
+			tostring(hit.zone), hit.x, hit.y, hit.z, tostring(hit.ground), biome))
 	end
 
 	local minp, maxp = vm:get_emerged_area()
@@ -1538,6 +1275,7 @@ core.register_on_feature_placement(function(vm, hits)
 	local p2_modified = false
 	local placed_per_chunk = {}
 	pending_schem_boxes = {}
+	cleared_plants = {}
 
 	-- Minimum tree spacing is now enforced in the C++ engine via
 	-- min_spacing=5 on the zone definition (deterministic grid check,
@@ -1578,15 +1316,52 @@ core.register_on_feature_placement(function(vm, hits)
 			local schem_path = pick_schematic(tree_type, hit.seed)
 			if not schem_path then goto next_hit end
 
-			-- Shift the placement Y down by the trunk's offset within the
-			-- schematic. Tree schematics have air/leaves below the trunk;
-			-- without this correction the trunk would float above ground.
-			local trunk_offset = get_schematic_offset_y(schem_path)
-			local place_pos = { x = hit.x, y = hit.y - trunk_offset, z = hit.z }
+			-- As upstream's decoration places a tree (mcl_biomes: no
+			-- place_offset_y): the schematic's lowest row at the ground node,
+			-- centred, and never over a node that is not air. The trunk starts
+			-- in that lowest row; where that row lands on the ground it is
+			-- placed only if the schematic forces the node.
+			local place_pos = { x = hit.x, y = hit.y, z = hit.z }
 
 			-- Lua picks the rotation (not "random") so the placement box
 			-- recorded below is exact.
 			local tree_rot = ({0, 90, 180, 270})[pr:next(1, 4)]
+
+			-- The engine places the decorations before this callback, so
+			-- the tree's cells may be taken already (upstream places its
+			-- trees first). A huge mushroom in the tree's cells would leave
+			-- holes in the tree, and a cap above it would roof it in: leave
+			-- the mushroom. A plant in the tree's lowest rows would keep a
+			-- trunk node from being placed: clear it.
+			local cells = tree_cells(schem_path, tree_rot)
+			local top = 0
+			for _, c in ipairs(cells) do
+				if c[2] > top then top = c[2] end
+			end
+			for _, c in ipairs(cells) do
+				local x, z = place_pos.x + c[1], place_pos.z + c[3]
+				-- the tree's cells, and (for its topmost cells) the nodes
+				-- above the tree: the cap of a taller mushroom
+				local dy = (c[2] == top) and 5 or 0
+				for y = place_pos.y + c[2], place_pos.y + c[2] + dy do
+					if area:contains(x, y, z) and c_shroom[data[area:index(x, y, z)]] then
+						goto next_hit
+					end
+				end
+			end
+			for _, c in ipairs(cells) do
+				local x, y, z = place_pos.x + c[1], place_pos.y + c[2], place_pos.z + c[3]
+				if c[2] <= 3 and area:contains(x, y, z) then
+					local vi = area:index(x, y, z)
+					if c_plant[data[vi]] then
+						cleared_plants[vi] = data[vi]
+						data[vi] = core.CONTENT_AIR
+						param2_data[vi] = 0
+						modified = true
+						p2_modified = true
+					end
+				end
+			end
 			core.place_schematic_on_vmanip(vm, place_pos, schem_path, tree_rot,
 				nil, false,
 				{ place_center_x = true, place_center_y = false,
@@ -1653,7 +1428,7 @@ core.register_on_feature_placement(function(vm, hits)
 
 		elseif hit.zone == "igloo" then
 			local surf_idx = area:index(hit.x, hit.y, hit.z)
-			if data[surf_idx] ~= c_snowblock then goto next_hit end
+			if data[surf_idx] ~= c_snow_ground then goto next_hit end
 			if anchor_too_close(hit.x, hit.z, nil, "igloo") then goto next_hit end
 			blueprints.place(vm, area, data, hit.x, hit.y, hit.z, "igloo")
 			record_structure_anchor("igloo", hit.x, hit.z)
@@ -1682,20 +1457,29 @@ core.register_on_feature_placement(function(vm, hits)
 				hit.zone .. "/" .. variant, rot, param2_data)
 
 		elseif hit.zone == "village" then
-			-- Villages generate on grass, podzol, or coarse dirt (savanna).
-			local surf_idx = area:index(hit.x, hit.y, hit.z)
-			local surf_cid = data[surf_idx]
-			if surf_cid ~= c_grass and surf_cid ~= c_podzol
-					and surf_cid ~= c_coarse_dirt then
+			-- Only on ground the generator itself accepts (upstream's
+			-- surface list; the zone's surface_nodes is the same list).
+			if not village_surface[data[area:index(hit.x, hit.y, hit.z)]] then
 				goto next_hit
 			end
 			if anchor_too_close(hit.x, hit.z) then
 				goto next_hit -- any structure (village or otherwise) within 100
 			end
-			place_village(vm, area, data, hit.x, hit.y, hit.z, hit.seed, param2_data)
-			p2_modified = true
+			if not enqueue_village then
+				goto next_hit -- mcl_villages (the vendored generator) isn't loaded
+			end
+			-- Only the site is decided here. The village itself is built by
+			-- mcl_villages on the server thread once its surroundings are
+			-- emerged: its layout needs each building's own terrain height
+			-- and a pathfinder over already-placed nodes, neither of which
+			-- this chunk's vmanip can supply (a village spans several
+			-- chunks). Spacing/surface/water gates above stay authoritative.
+			enqueue_village({ x = hit.x, y = hit.y, z = hit.z,
+				seed = math.floor(hit.seed) % 2147483647 })
 			record_structure_anchor("village", hit.x, hit.z)
-			placed_per_chunk[hit.zone] = true log_place(hit.zone, hit.x, hit.y, hit.z) modified = true
+			placed_per_chunk[hit.zone] = true
+			core.log("action", string.format(
+				"[MGDENSITY-GATE] scheduled village at (%d,%d,%d)", hit.x, hit.y, hit.z))
 
 		elseif hit.zone == "end_city" then
 			-- End cities only place on end stone surface
@@ -1819,6 +1603,18 @@ core.register_on_feature_placement(function(vm, hits)
 			end
 			end
 			end
+		end
+	end
+	-- The merge copies every cell where the vm differs from the snapshot, so
+	-- a plant cleared for a tree is back as long as the tree put nothing in
+	-- its cell (a skipped layer, a node the schematic does not force).
+	-- Clear those again: no plant stands where a tree's lowest rows are.
+	for vi, cid in pairs(cleared_plants) do
+		if data[vi] == cid then
+			data[vi] = core.CONTENT_AIR
+			param2_data[vi] = 0
+			modified = true
+			p2_modified = true
 		end
 	end
 

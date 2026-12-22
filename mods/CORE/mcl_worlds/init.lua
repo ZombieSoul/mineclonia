@@ -12,8 +12,9 @@ mcl_worlds = {}
 -- In the isolated-dimension model there is no void between dimensions; the
 -- only void is below the dimension's map edge. The deadly tolerance applies
 -- to falling below the bottom of any dimension's map.
-function mcl_worlds.is_in_void(pos)
-	local dim = core.get_current_dim()
+function mcl_worlds.is_in_void(pos, dim)
+	-- dim: the dimension pos is in; the context's by default.
+	dim = dim or core.get_current_dim()
 	local y_min
 	if dim == "nether" then
 		y_min = mcl_vars.mg_nether_min
@@ -41,11 +42,11 @@ end
 -- This is correct when called from a dim-scoped callback (on_generated, ABMs,
 -- per-player handlers), where the engine has pushed the right DimContextGuard.
 --
--- CAVEAT: in a context-less globalstep the context defaults to overworld, so
--- this returns "overworld" regardless of which dimension a given position
--- lives in. Callers that need a specific player's dimension should use
--- player:get_dimension() instead. The weather globalstep (rain/snow) gates on
--- the player's dimension directly for this reason (SPAWN_DIAGNOSIS.md §11).
+-- Without a context (a raw globalstep) the engine falls back to "overworld",
+-- whatever dimension pos is in. That is a bug of the caller: run the work in
+-- a context (core.with_dimension(player:get_dimension(), ...); the
+-- mcl_player globalsteps already do) or pass the dimension explicitly.
+-- LUANTI_DIM_STRICT=1 logs every such fallback with its traceback.
 function mcl_worlds.pos_to_dimension(pos)
 	return core.get_current_dim()
 end
@@ -121,7 +122,8 @@ core.register_globalstep(function(dtime)
 			local dim = player:get_dimension()
 			local name = player:get_player_name()
 			if dim ~= last_dimension[name] then
-				mcl_worlds.dimension_change(player, dim)
+				-- The callbacks see the dimension the player arrived in.
+				core.with_dimension(dim, mcl_worlds.dimension_change, player, dim)
 			end
 		end
 		dimtimer = 0
@@ -170,17 +172,14 @@ local function round_trunc (pos)
 	return math.floor (pos + 0.5)
 end
 
-local function id_dimension (y)
-	if y >= mcl_vars.mg_overworld_min then
-		return "overworld_"
-	elseif y >= mcl_vars.mg_nether_min and y <= mcl_vars.mg_nether_max then
-		return "nether_"
-	elseif y >= mcl_vars.mg_end_min and y <= mcl_vars.mg_end_max then
-		return "theEnd_"
-	else
-		-- Void.
-		return "theVoid_"
-	end
+-- Storage-key prefix of the dimension a position is in. The dimensions no
+-- longer stack in Y (they share Y ranges), so it is the context's dimension:
+-- callers run in mob callbacks or the per-player globalstep, which carry it.
+-- The prefixes are the ones the Y-stacked version wrote.
+local DIM_PREFIX = { overworld = "overworld_", nether = "nether_", ["end"] = "theEnd_" }
+local function id_dimension (_y)
+	local dim = core.get_current_dim ()
+	return DIM_PREFIX[dim] or (dim .. "_")
 end
 
 function mcl_worlds.chunk_inhabited_time (pos)

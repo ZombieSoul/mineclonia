@@ -1261,16 +1261,22 @@ core.register_globalstep (function (dtime)
 	spawn_border_chunks
 		= (math.floor (math.sqrt (n_chunks)) + 1) * 4
 
+	-- Each cycle runs in its own dimension's context: its node, light and
+	-- biome reads must see that dimension's map, not the overworld's.
+	local function cycle (level, spawn_animals)
+		core.with_dimension (level, mcl_mobs.spawn_cycle, level,
+				     chunks, n_chunks, spawn_animals)
+	end
 	if spawn_timer <= 0 then
-		mcl_mobs.spawn_cycle ("overworld", chunks, n_chunks, false)
-		mcl_mobs.spawn_cycle ("nether", chunks, n_chunks, false)
-		mcl_mobs.spawn_cycle ("end", chunks, n_chunks, false)
+		cycle ("overworld", false)
+		cycle ("nether", false)
+		cycle ("end", false)
 		spawn_timer = 0.05
 	end
 	if passive_spawn_timer <= 0 then
-		mcl_mobs.spawn_cycle ("overworld", chunks, n_chunks, true)
-		mcl_mobs.spawn_cycle ("nether", chunks, n_chunks, true)
-		mcl_mobs.spawn_cycle ("end", chunks, n_chunks, true)
+		cycle ("overworld", true)
+		cycle ("nether", true)
+		cycle ("end", true)
 		passive_spawn_timer = 10.0
 	end
 end)

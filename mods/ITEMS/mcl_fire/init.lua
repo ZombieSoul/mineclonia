@@ -232,7 +232,8 @@ core.register_globalstep(function(dtime)
 
 	timer = 0
 	for player in mcl_util.connected_players() do
-		mcl_fire.update_player_sound(player)
+		-- Flames are searched for around the player, in the player's map.
+		core.with_dimension(player:get_dimension(), mcl_fire.update_player_sound, player)
 	end
 end)
 

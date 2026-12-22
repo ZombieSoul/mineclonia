@@ -544,4 +544,7 @@ local function tick_resurrection (dtime)
 	end
 end
 
-core.register_globalstep (tick_resurrection)
+-- The resurrection happens at the End's exit portal: run it in the End.
+core.register_globalstep (function (dtime)
+	core.with_dimension ("end", tick_resurrection, dtime)
+end)

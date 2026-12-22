@@ -52,7 +52,7 @@ core.register_globalstep(function(dtime)
 		local enable_damage = core.settings:get_bool("enable_damage")
 		for player in mcl_util.connected_players() do
 			local pos = player:get_pos()
-			local _, void_deadly = mcl_worlds.is_in_void(pos)
+			local _, void_deadly = mcl_worlds.is_in_void(pos, player:get_dimension())
 			if void_deadly then
 				local immortal_val = player:get_armor_groups().immortal
 				local is_immortal = false

@@ -114,15 +114,23 @@ function mcl_player.iterate_connected_players (attached)
 	return connected_players_iterator
 end
 
+-- Run the per-player callbacks of one player in that player's dimension:
+-- their world calls without an explicit dim (nodes around the player,
+-- objects nearby, entities they add) must see the player's map.
+local function run_player_callbacks(callbacks, player, dtime)
+	for _, func in pairs(callbacks) do
+		if mcl_player.players[player] then
+			func(player, dtime)
+		end
+	end
+end
+
 -- Check each player and run callbacks
 core.register_globalstep(function(dtime)
 	connected_player_cache = {}
 	for player in mcl_util.connected_players() do
-		for _, func in pairs(mcl_player.registered_globalsteps) do
-			if mcl_player.players[player] then
-				func(player, dtime)
-			end
-		end
+		core.with_dimension(player:get_dimension(), run_player_callbacks,
+			mcl_player.registered_globalsteps, player, dtime)
 		table.insert (connected_player_cache, {
 			player,
 			player:get_pos (),
@@ -134,11 +142,8 @@ core.register_globalstep(function(dtime)
 	if slow_gs_timer > 0 then return end
 	slow_gs_timer = 0.5
 	for player in mcl_util.connected_players() do
-		for _, func in pairs(mcl_player.registered_globalsteps_slow) do
-			if mcl_player.players[player] then
-				func(player, dtime)
-			end
-		end
+		core.with_dimension(player:get_dimension(), run_player_callbacks,
+			mcl_player.registered_globalsteps_slow, player, dtime)
 		mcl_player.players[player].lastPos = player:get_pos()
 	end
 end)
@@ -299,7 +304,9 @@ core.register_globalstep (function (dtime)
 		old_gametime = gametime
 		for player in mcl_util.connected_players () do
 			local pos = player:get_pos ()
-			mcl_worlds.tick_chunk_inhabited_time (pos, player, increment_by)
+			-- Chunk time is kept per dimension (the context's).
+			core.with_dimension (player:get_dimension (),
+				mcl_worlds.tick_chunk_inhabited_time, pos, player, increment_by)
 		end
 end)
 

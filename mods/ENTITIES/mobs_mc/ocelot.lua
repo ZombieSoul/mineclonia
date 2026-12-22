@@ -1016,66 +1016,69 @@ core.register_globalstep (function (dtime)
 	time_since_spawn_attempt = 0
 
 	for player in mcl_util.connected_players () do
-		local pos = player:get_pos ()
-		local dx = pr:next (8, 31) * (pr:next (0, 1) == 0 and -1 or 1)
-		local dz = pr:next (8, 31) * (pr:next (0, 1) == 0 and -1 or 1)
-		local spawn_pos = vector.offset (pos, dx, 0, dz)
-		spawn_pos.x = math.floor (spawn_pos.x + 0.5)
-		spawn_pos.y = math.floor (spawn_pos.y + 0.5)
-		spawn_pos.z = math.floor (spawn_pos.z + 0.5)
+		-- The spawn checks (light, biome, nodes) look at the player's map.
+		core.with_dimension (player:get_dimension (), function ()
+			local pos = player:get_pos ()
+			local dx = pr:next (8, 31) * (pr:next (0, 1) == 0 and -1 or 1)
+			local dz = pr:next (8, 31) * (pr:next (0, 1) == 0 and -1 or 1)
+			local spawn_pos = vector.offset (pos, dx, 0, dz)
+			spawn_pos.x = math.floor (spawn_pos.x + 0.5)
+			spawn_pos.y = math.floor (spawn_pos.y + 0.5)
+			spawn_pos.z = math.floor (spawn_pos.z + 0.5)
 
-		if is_cat_spawn_position (spawn_pos) then
-			if mcl_villages.get_poi_heat (spawn_pos) >= 4 then
-				-- Count nearby homes and cats.
-				local count_homes = 0
-				local aa = vector.offset (spawn_pos, -48, -8, -48)
-				local bb = vector.offset (spawn_pos, 48, 8, 48)
-				local pois = mcl_villages.get_pois_in_by_nodepos (aa, bb)
-				for _, poi in pairs (pois) do
-					local def = mcl_villages.registered_pois[poi.data]
-					if def and def.is_home then
-						count_homes = count_homes + 1
+			if is_cat_spawn_position (spawn_pos) then
+				if mcl_villages.get_poi_heat (spawn_pos) >= 4 then
+					-- Count nearby homes and cats.
+					local count_homes = 0
+					local aa = vector.offset (spawn_pos, -48, -8, -48)
+					local bb = vector.offset (spawn_pos, 48, 8, 48)
+					local pois = mcl_villages.get_pois_in_by_nodepos (aa, bb)
+					for _, poi in pairs (pois) do
+						local def = mcl_villages.registered_pois[poi.data]
+						if def and def.is_home then
+							count_homes = count_homes + 1
+						end
 					end
-				end
-				if count_homes >= 5 then
+					if count_homes >= 5 then
+						local count_cats = 0
+						for obj in core.objects_in_area (aa, bb, player:get_dimension()) do
+							local entity = obj:get_luaentity ()
+							if entity and entity.name == "mobs_mc:cat" then
+								count_cats = count_cats + 1
+								if count_cats > 4 then
+									break
+								end
+							end
+						end
+
+						if count_cats <= 4 then
+							mcl_mobs.spawn_abnormally (spawn_pos, "mobs_mc:cat")
+						end
+					end
+				-- Cat spawning in swamp huts is also
+				-- conducted from the same timer as spawning
+				-- in villages, but as when spawned by the
+				-- natural spawning system, a grass block is
+				-- required for spawning to succeed.
+				--
+				-- https://minecraft.wiki/w/Cat#Natural_spawning
+				elseif any_witch_hut (spawn_pos) then
 					local count_cats = 0
+					local aa = vector.offset (spawn_pos, -16, -8, -16)
+					local bb = vector.offset (spawn_pos, 16, 8, 16)
 					for obj in core.objects_in_area (aa, bb, player:get_dimension()) do
 						local entity = obj:get_luaentity ()
 						if entity and entity.name == "mobs_mc:cat" then
 							count_cats = count_cats + 1
-							if count_cats > 4 then
-								break
-							end
+							break
 						end
 					end
-
-					if count_cats <= 4 then
+					if count_cats < 1 then
 						mcl_mobs.spawn_abnormally (spawn_pos, "mobs_mc:cat")
 					end
 				end
-			-- Cat spawning in swamp huts is also
-			-- conducted from the same timer as spawning
-			-- in villages, but as when spawned by the
-			-- natural spawning system, a grass block is
-			-- required for spawning to succeed.
-			--
-			-- https://minecraft.wiki/w/Cat#Natural_spawning
-			elseif any_witch_hut (spawn_pos) then
-				local count_cats = 0
-				local aa = vector.offset (spawn_pos, -16, -8, -16)
-				local bb = vector.offset (spawn_pos, 16, 8, 16)
-				for obj in core.objects_in_area (aa, bb, player:get_dimension()) do
-					local entity = obj:get_luaentity ()
-					if entity and entity.name == "mobs_mc:cat" then
-						count_cats = count_cats + 1
-						break
-					end
-				end
-				if count_cats < 1 then
-					mcl_mobs.spawn_abnormally (spawn_pos, "mobs_mc:cat")
-				end
 			end
-		end
+		end)
 	end
 end)
 

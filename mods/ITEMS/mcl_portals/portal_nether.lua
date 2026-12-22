@@ -376,10 +376,24 @@ local function build_portal(pos, param2, bad_spot)
 	core.log("action", "[mcl_portal] Destination portal generated at " .. tostring(pos))
 end
 
+-- The cooloff lasts TELEPORT_COOLOFF seconds and then until OBJ has left
+-- the portal (as in Minecraft: an object that arrives in a portal stays
+-- until it steps out and back in, however long it stands there).
 local function teleport_finished(obj)
-	core.after(TELEPORT_COOLOFF, function(obj)
-		portal_cooloff[obj] = nil
-	end, obj)
+	local function release(obj)
+		local pos = obj:get_pos()
+		if not pos then
+			portal_cooloff[obj] = nil
+			return
+		end
+		pos.y = math.ceil(pos.y)
+		if core.get_node(vector.round(pos), obj:get_dimension()).name == "mcl_portals:portal" then
+			core.after(1, release, obj)
+		else
+			portal_cooloff[obj] = nil
+		end
+	end
+	core.after(TELEPORT_COOLOFF, release, obj)
 end
 
 -- Move OBJ to the portal at POS in dimension DIM. Entities are re-created

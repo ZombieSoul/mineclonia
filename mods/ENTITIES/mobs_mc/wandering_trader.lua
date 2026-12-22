@@ -443,10 +443,7 @@ local function spawn_wandering_trader ()
 	-- Select a random player in the overworld.
 	local players_in_overworld = {}
 	for player in mcl_util.connected_players () do
-		local pos = player:get_pos ()
-		local dim = mcl_worlds.pos_to_dimension (pos)
-
-		if dim == "overworld" then
+		if player:get_dimension () == "overworld" then
 			table.insert (players_in_overworld, player)
 		end
 	end
@@ -527,7 +524,9 @@ core.register_globalstep (function (dtime)
 			level_spawn_counter = 0
 
 			if pr:next (1, 100) < level_spawn_chance then
-				if spawn_wandering_trader () then
+				-- The trader spawns near an overworld player; a
+				-- globalstep has no dimension context of its own.
+				if core.with_dimension ("overworld", spawn_wandering_trader) then
 					level_spawn_chance = 25
 				end
 			end

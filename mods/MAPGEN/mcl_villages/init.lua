@@ -120,7 +120,8 @@ local function schedule_village(req)
 		if calls_remaining >= 1 then
 			return
 		end
-		local ok, err = pcall(build_a_settlement, minp, maxp, blockseed)
+		local ok, err = pcall(core.with_dimension, "overworld",
+			build_a_settlement, minp, maxp, blockseed)
 		if not ok then
 			core.log("error", "[mcl_villages] village build failed at "
 				.. core.pos_to_string(vector.new(req.x, req.y, req.z)) .. ": " .. tostring(err))
@@ -140,7 +141,9 @@ core.register_globalstep(function()
 		served = served + 1
 		core.ipc_set(IPC_PREFIX .. served, nil)
 		if type(req) == "table" and req.x and req.y and req.z and req.seed then
-			schedule_village(req)
+			-- Villages are overworld features; a globalstep has no
+			-- dimension context of its own.
+			core.with_dimension("overworld", schedule_village, req)
 		end
 	end
 end)

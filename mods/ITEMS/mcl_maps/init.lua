@@ -229,12 +229,13 @@ else
 end
 
 local old_add_item = core.add_item
-function core.add_item(pos, stack)
+function core.add_item(pos, stack, ...)
 	stack = ItemStack(stack)
 	if core.get_item_group(stack:get_name(), "filled_map") > 0 then
 		stack:set_name("mcl_maps:filled_map")
 	end
-	return old_add_item(pos, stack)
+	-- Pass the optional dimension (and anything else) on.
+	return old_add_item(pos, stack, ...)
 end
 
 tt.register_priority_snippet(function(itemstring, _, itemstack)

@@ -156,7 +156,9 @@ mcl_weather.skycolor = {
 	update_sky_color = function(players)
 		-- Override day/night ratio as well
 		players = mcl_weather.skycolor.utils.get_players(players)
-		for _, player in ipairs(players) do
+		-- One player, in that player's dimension (this runs from a
+		-- globalstep, which has no dimension context).
+		local function update_one(player)
 			local pos = player:get_pos()
 			local dim = player:get_dimension()
 			-- Check the dimension's weather policy (declared via
@@ -164,7 +166,7 @@ mcl_weather.skycolor = {
 			-- engine sky is final. Anything else = Lua weather may modify.
 			local dim_def = core.get_dimension_def(dim)
 			if dim_def and dim_def.weather == "none" then
-				goto next_player
+				return
 			end
 			local has_weather = (mcl_worlds.has_weather(pos) and (mcl_weather.state =="rain" or mcl_weather.state == "thunder") and mcl_weather.has_snow(pos)) or ((mcl_weather.state =="rain" or mcl_weather.state == "thunder") and mcl_weather.has_rain(pos))
 			local checkname = core.get_node(vector.new(pos.x,pos.y+1.5,pos.z), dim).name
@@ -299,7 +301,9 @@ mcl_weather.skycolor = {
 				player:set_stars({visible = false})
 				end
 			end
-			::next_player::
+		for _, player in ipairs(players) do
+			core.with_dimension(player:get_dimension(), update_one, player)
+		end
 		end,
 
 	-- Returns current layer color in {r, g, b} format

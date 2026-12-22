@@ -42,23 +42,15 @@ function mcl_lightning.register_on_strike(func)
 	table.insert(mcl_lightning.on_strike_functions, func)
 end
 
--- select a random strike point, midpoint
-local function choose_pos(pos, dim)
+-- select a random strike point, midpoint. Runs in dimension dim's context
+-- (see mcl_lightning.strike): the line of sight and node checks must read
+-- that dimension's map.
+local function choose_pos(pos, dim, randomplayer)
 	if not pos then
-		local playerlist = core.get_connected_players()
-		local playercount = #playerlist
-
-		-- nobody on
-		if playercount == 0 then
+		if not randomplayer then
 			return nil, nil
 		end
-
-		local r = rng:next(1, playercount)
-		local randomplayer = playerlist[r]
 		pos = randomplayer:get_pos()
-		-- Lightning follows a player into whatever dimension they are in,
-		-- unless the caller already pinned a dimension.
-		dim = dim or randomplayer:get_dimension()
 
 		-- avoid striking underground
 		if pos.y < -20 then
@@ -192,9 +184,9 @@ end
 --   Defaults to the chosen random player's dimension, or the current
 --   callback context (overworld in a globalstep) when neither is set.
 -- * returns: bool - success if a strike happened
-function mcl_lightning.strike(pos, for_trap, dim)
+local function strike_in_dim(pos, for_trap, dim, randomplayer)
 	local pos2
-	pos, pos2, dim = choose_pos(pos, dim)
+	pos, pos2, dim = choose_pos(pos, dim, randomplayer)
 
 	if not pos then
 		return false
@@ -215,6 +207,27 @@ function mcl_lightning.strike(pos, for_trap, dim)
 	if do_strike and pos and pos2 then
 		mcl_lightning.strike_func(pos, pos2, core.get_objects_inside_radius (pos2, 3.5, dim), for_trap)
 	end
+end
+
+-- Strike at pos in dim, or, without pos, near a random player in that
+-- player's dimension. The whole strike (aiming, on_strike callbacks such as
+-- the weather's rain check, fire) runs in that dimension's context: weather
+-- calls this from a globalstep, which has none, and the overworld fallback
+-- used to aim with overworld terrain and strike players in the End.
+function mcl_lightning.strike(pos, for_trap, dim)
+	local randomplayer
+	if not pos then
+		local playerlist = core.get_connected_players()
+		if #playerlist == 0 then
+			return false
+		end
+		randomplayer = playerlist[rng:next(1, #playerlist)]
+		-- Lightning follows a player into whatever dimension they are in,
+		-- unless the caller already pinned a dimension.
+		dim = dim or randomplayer:get_dimension()
+	end
+	dim = dim or core.get_current_dim()
+	return core.with_dimension(dim, strike_in_dim, pos, for_trap, dim, randomplayer)
 end
 
 core.register_chatcommand("lightning", {

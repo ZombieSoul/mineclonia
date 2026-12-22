@@ -648,9 +648,38 @@ function mcl_biome_dispatch.is_slime_chunk(pos, z_arg)
 	return (hash % 10) == 0
 end
 
-function mcl_biome_dispatch.teleport_with_emerge(player, target_pos, dim_name, callback)
-	player:set_pos(target_pos)
-	if callback then callback() end
+-- Emerge [minp, maxp] in dimension DIM (the context's by default), then
+-- call callback(obj, param) in DIM's context, once, if OBJ still exists.
+-- The callback builds the destination and moves OBJ there (usually with
+-- mcl_util.move_to_dimension). MSG, if given, is shown to a player while
+-- the area is generated. Same signature as upstream's, plus DIM: the
+-- dimensions no longer stack in Y, so the box alone does not name one.
+function mcl_biome_dispatch.teleport_with_emerge(obj, minp, maxp, msg, callback, param, dim)
+	dim = dim or core.get_current_dim()
+	local hud
+	if msg and obj:is_player() then
+		hud = obj:hud_add({
+			type = "text", position = {x = 0.5, y = 0.4},
+			text = msg, number = 0xFFFFFF, alignment = {x = 0, y = 0},
+			size = {x = 2, y = 2}, z_index = 100,
+		})
+	end
+	local done = false
+	core.emerge_area(minp, maxp, function(_, _, calls_remaining)
+		if calls_remaining > 0 or done then
+			return
+		end
+		done = true
+		if not obj:get_pos() then
+			return -- left the game or removed meanwhile
+		end
+		if hud then
+			obj:hud_remove(hud)
+		end
+		if callback then
+			callback(obj, param)
+		end
+	end, nil, dim)
 end
 
 ----------------------------------------------------------------------
@@ -659,9 +688,13 @@ end
 
 mcl_structures = rawget(_G, "mcl_structures") or {}
 
+-- Structure definitions are collected (not generated: the engine's zone
+-- scan places structures). registered_structures is upstream's name for the
+-- table; callers index it and pass the definition to place_structure.
+mcl_structures._registered = mcl_structures._registered or {}
+mcl_structures.registered_structures = mcl_structures._registered
+
 function mcl_structures.register_structure(name, def)
-	-- No-op: structure registration collected for future use.
-	mcl_structures._registered = mcl_structures._registered or {}
 	mcl_structures._registered[name] = def
 end
 
@@ -669,12 +702,37 @@ function mcl_structures.register_structure_set(name, def)
 	-- No-op
 end
 
-function mcl_structures.place_structure(pos, structure_name, rotation, ...)
-	-- Attempt to place the schematic if it has filenames
-	local def = mcl_structures._registered and mcl_structures._registered[structure_name]
+-- STRUCTURE: a name or a definition (as upstream's callers pass it).
+-- Places the first schematic file of the definition, if any.
+function mcl_structures.place_structure(pos, structure, rotation, ...)
+	local def = type(structure) == "table" and structure
+		or mcl_structures._registered[structure]
 	if def and def.filenames then
-		core.place_schematic(pos, def.filenames[1], rotation or "0", {}, true)
+		core.place_schematic(pos, def.filenames[1], type(rotation) == "string"
+			and rotation or "0", {}, true)
 	end
+end
+
+-- Upstream's signature: place SCHEMATIC at POS, then call
+-- after_placement_callback(p1, p2, size, rotation, pr, callback_param).
+function mcl_structures.place_schematic(pos, schematic, rotation, replacements,
+		force_placement, flags, after_placement_callback, pr, callback_param)
+	rotation = rotation or "0"
+	local ok = core.place_schematic(pos, schematic, rotation, replacements,
+		force_placement ~= false, flags)
+	if ok == nil then
+		return nil
+	end
+	if after_placement_callback then
+		local s = core.read_schematic(schematic, {})
+		local size = s and s.size or vector.zero()
+		if rotation == "90" or rotation == "270" then
+			size = vector.new(size.z, size.y, size.x)
+		end
+		local p2 = vector.offset(pos, size.x - 1, size.y - 1, size.z - 1)
+		after_placement_callback(pos, p2, size, rotation, pr, callback_param)
+	end
+	return ok
 end
 
 -- Node constructors run on behalf of a structure (village chests, item

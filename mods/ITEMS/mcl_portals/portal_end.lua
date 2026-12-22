@@ -1,6 +1,5 @@
 local S = core.get_translator(core.get_current_modname())
 
-local mod_storage = core.get_mod_storage ()
 mcl_portals.registered_on_beat_game = {}
 function mcl_portals.register_on_beat_game(func)
 	table.insert(mcl_portals.registered_on_beat_game, func)
@@ -192,130 +191,128 @@ local function show_credits(player)
 	end
 end
 
-local function teleport_object(obj, target, original_dim)
-	mcl_util.teleport_safely (obj, target)
-	core.sound_play("mcl_portals_teleport", {pos=target, gain=0.05, max_hear_distance = 16}, true)
+-- Objects on their way through an End portal (the ABM fires every 0.1 s
+-- while the destination is being emerged).
+local pending = {}
 
-	if obj:is_player() then
+-- Move OBJ to TARGET in dimension DIM. Returns the object that arrived (a
+-- new one for entities, see mcl_util.move_to_dimension).
+local function teleport_object(obj, target, dim, original_dim)
+	local new = mcl_util.move_to_dimension(obj, dim, target)
+	if not new then
+		core.log("warning", "[mcl_portal] End portal: could not move object to " .. dim)
+		return
+	end
+	core.sound_play("mcl_portals_teleport", {pos=target, gain=0.05, max_hear_distance = 16, dim = dim}, true)
+
+	if new:is_player() then
+		core.log("action", "[mcl_portal] " .. new:get_player_name() .. " went through an End portal to "
+			.. dim .. " " .. core.pos_to_string(vector.round(target)))
 		-- Look towards the main End island
 		if original_dim ~= "end" then
-			obj:set_look_horizontal(math.pi/2)
+			new:set_look_horizontal(math.pi/2)
 		-- Show credits
 		else
-			show_credits(obj)
+			show_credits(new)
 		end
-		mcl_worlds.dimension_change(obj, mcl_worlds.pos_to_dimension(target))
 	else
-		local l = obj:get_luaentity()
+		local l = new:get_luaentity()
 		if l and l.is_mob then
 			l._just_portaled = 5
 		end
 	end
+	return new
+end
+
+-- The 5x5 obsidian platform with three layers of air above it, built where
+-- the End portal leads (Minecraft's rule: rebuilt on every arrival).
+local function build_end_platform()
+	local p = mcl_vars.mg_end_platform_pos
+	local obsidian, air = {}, {}
+	for x = -2, 2 do
+		for z = -2, 2 do
+			table.insert(obsidian, vector.offset(p, x, 0, z))
+			for y = 1, 3 do
+				table.insert(air, vector.offset(p, x, y, z))
+			end
+		end
+	end
+	core.with_dimension("end", function()
+		core.bulk_set_node(obsidian, {name = "mcl_core:obsidian"})
+		core.bulk_set_node(air, {name = "air"})
+	end)
+end
+mcl_portals.build_end_platform = build_end_platform
+
+-- Where an object leaving the End goes: a player to their respawn point
+-- (an overworld bed; a Nether respawn anchor does not count), anything else
+-- to the world spawn. Returns pos, dim, custom.
+local function exit_target(obj)
+	if obj:is_player() then
+		return mcl_spawn.get_respawn_target(obj, {exit_portal = true})
+	end
+	return mcl_spawn.get_world_spawn_pos(nil), "overworld", false
 end
 
 function mcl_portals.end_teleport(obj, pos)
-	if not obj then return end
-	local pos = pos or obj:get_pos()
-	if not pos then return end
-	local dim = mcl_worlds.pos_to_dimension(pos)
+	if not obj or not obj:get_pos() or pending[obj] then return end
+	local dim = obj:get_dimension()
 
 	if dim == "end" then
-		-- End portal in the End:
-		-- Teleport back to the player's spawn or world spawn in the Overworld.
-		if obj:is_player() then
-			obj:respawn()
-		else
-			local target = find_valid_spawn(mcl_spawn.get_world_spawn_pos(nil))
-			teleport_object(obj, target, dim)
-		end
+		-- End portal in the End: back to the respawn point or world spawn.
+		local target, tdim, custom = exit_target(obj)
+		pending[obj] = true
+		-- The world spawn may not be generated yet: emerge the column
+		-- around it and search again afterwards.
+		local dy = custom and 8 or 64
+		mcl_biome_dispatch.teleport_with_emerge(obj,
+			vector.offset(target, -8, -dy, -8), vector.offset(target, 8, dy, 8),
+			S("Leaving the End"), function(obj)
+				pending[obj] = nil
+				if not custom then
+					target = mcl_spawn.get_world_spawn_pos(nil)
+					if not obj:is_player() then
+						target = core.with_dimension(tdim, find_valid_spawn, target)
+					end
+				end
+				teleport_object(obj, target, tdim, dim)
+			end, nil, tdim)
 	else
-		-- End portal in any other dimension:
-		-- Teleport to the End at a fixed position.
-		-- The destination is built by mcl_structures.
-		core.load_area(vector.subtract(mcl_vars.mg_end_platform_pos, 8),
-			       vector.add(mcl_vars.mg_end_platform_pos, 8))
-		mcl_structures.place_structure(mcl_vars.mg_end_platform_pos,
-					       mcl_structures.registered_structures["end_spawn_obsidian_platform"],
-					       PcgRandom (core.get_mapgen_setting("seed")),-1)
-		teleport_object(obj, vector.offset(mcl_vars.mg_end_platform_pos, 0, 1, 0), dim)
-	end
-end
-
-local function end_teleport_cb (player, data)
-	teleport_object (player, data, "end")
-end
-
-local function end_teleport_entry_cb (player, data)
-	local platform = mcl_vars.mg_end_platform_pos
-	local v1 = vector.subtract (platform, 8)
-	local v2 = vector.add (platform, 8)
-	-- The obsidian platform always spawns in the End.
-	core.load_area (v1, v2, "end")
-	local structure = mcl_structures.registered_structures["end_spawn_obsidian_platform"]
-	mcl_structures.place_structure (platform, structure,
-					PcgRandom (0), -1)
-	teleport_object (player, vector.offset (platform, 0, 0.5, 0),
-			 "overworld")
-	awards.unlock(player:get_player_name (), "mcl:enterEndPortal")
-
-	if mod_storage:get_int ("end_entered", 0) == 0 then
-		mod_storage:set_int ("end_entered", 1)
-		local exit_portal = mcl_structures.registered_structures["end_exit_portal"]
-		local pos = mcl_biome_dispatch.get_end_portal_pos ()
-		if pos then
-			core.load_area (vector.offset (pos, -8, 0, -8),
-					vector.offset (pos, 8, 0, 8), "end")
-			mcl_structures.place_structure (pos, exit_portal,
-							-- Induce dragon spawning.
-							PcgRandom (0), 5556)
-		end
+		-- End portal in any other dimension: to the obsidian platform in
+		-- the End.
+		local platform = mcl_vars.mg_end_platform_pos
+		pending[obj] = true
+		mcl_biome_dispatch.teleport_with_emerge(obj,
+			vector.subtract(platform, 8), vector.add(platform, 8),
+			S("Entering the End"), function(obj)
+				pending[obj] = nil
+				build_end_platform()
+				local new = teleport_object(obj, vector.offset(platform, 0, 0.5, 0), "end", dim)
+				if new and new:is_player() then
+					awards.unlock(new:get_player_name(), "mcl:enterEndPortal")
+				end
+			end, nil, "end")
 	end
 end
 
 local function end_portal_teleport_1 (obj)
-	if not mcl_levelgen.levelgen_enabled then
-		local lua_entity = obj:get_luaentity()
-		if obj:is_player() or lua_entity then
-			local objpos = obj:get_pos()
-			if objpos == nil then
-				return
-			end
-
-			-- Check if object is actually in portal.
-			objpos.y = math.ceil(objpos.y)
-			if core.get_node(objpos).name ~= "mcl_portals:portal_end" then
-				return
-			end
-
-			if obj:is_player() and mcl_player.players[obj].attached == true then --luacheck: ignore 542 (empty if branch)
-				-- do nothing if player is attached to something in portal
-			else
-				mcl_portals.end_teleport(obj, objpos)
-				awards.unlock(obj:get_player_name(), "mcl:enterEndPortal")
-			end
+	local lua_entity = obj:get_luaentity()
+	if obj:is_player() or lua_entity then
+		local objpos = obj:get_pos()
+		if objpos == nil then
+			return
 		end
-	else
-		local pos = obj:get_pos ()
-		local dim = mcl_levelgen.dimension_at_layer (pos.y)
-		if dim.id == "mcl_levelgen:end" then
-			local spawn = obj:is_player ()
-				and mcl_spawn.get_player_spawn_pos (obj)
-				or mcl_spawn.get_world_spawn_pos (obj)
-			if mcl_biome_dispatch.is_limbo_pos (spawn) then
-				mcl_util.teleport_safely (obj, spawn)
-			else
-				local v1 = vector.offset (spawn, -64, -64, -64)
-				local v2 = vector.offset (spawn, 64, 64, 64)
-				mcl_biome_dispatch.teleport_with_emerge (obj, v1, v2, S ("Leaving the End"),
-									 end_teleport_cb, spawn)
-			end
+
+		-- Check if object is actually in portal.
+		objpos.y = math.ceil(objpos.y)
+		if core.get_node(objpos).name ~= "mcl_portals:portal_end" then
+			return
+		end
+
+		if obj:is_player() and mcl_player.players[obj].attached == true then --luacheck: ignore 542 (empty if branch)
+			-- do nothing if player is attached to something in portal
 		else
-			local v1 = vector.offset (mcl_vars.mg_end_exit_portal_pos,
-						  -128, -128, -128)
-			local v2 = vector.offset (mcl_vars.mg_end_exit_portal_pos,
-						  128, 128, 128)
-			mcl_biome_dispatch.teleport_with_emerge (obj, v1, v2, S ("Entering the End"),
-								 end_teleport_entry_cb)
+			mcl_portals.end_teleport(obj, objpos)
 		end
 	end
 end

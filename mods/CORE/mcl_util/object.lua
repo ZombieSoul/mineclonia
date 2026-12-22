@@ -339,3 +339,52 @@ function mcl_util.teleport_safely (obj, pos)
 		obj:set_pos (pos)
 	end
 end
+
+-- Move OBJ to POS in dimension DIM (name or id). Returns the object that
+-- now stands at the destination, or nil if the move failed.
+--
+-- * Same dimension: teleport_safely, same object.
+-- * Player: core.change_player_dimension, same object.
+-- * Entity: re-created in DIM from its staticdata (the engine keeps
+--   entities per dimension and does not move them between maps), so the
+--   returned object is a NEW one; the old one is removed. Velocity is
+--   carried over; runtime-only fields are not.
+--
+-- mcl_worlds.dimension_change runs for a player who changed dimension, in
+-- the new dimension's context.
+function mcl_util.move_to_dimension (obj, dim, pos)
+	if not obj or not obj:get_pos () then
+		return nil
+	end
+	if type (dim) == "number" then
+		dim = core.get_dimension_name (dim)
+	end
+	local from = obj:get_dimension ()
+	if from == dim then
+		mcl_util.teleport_safely (obj, pos)
+		return obj
+	end
+	if obj:is_player () then
+		if not core.change_player_dimension (obj:get_player_name (), dim, pos) then
+			return nil
+		end
+		if mcl_worlds then
+			core.with_dimension (dim, mcl_worlds.dimension_change, obj, dim)
+		end
+		return obj
+	end
+	local entity = obj:get_luaentity ()
+	if not entity then
+		return nil
+	end
+	local staticdata = entity.get_staticdata
+		and entity:get_staticdata () or ""
+	local name = entity.name
+	local vel = obj:get_velocity ()
+	obj:remove ()
+	local new = core.add_entity (pos, name, staticdata, dim)
+	if new and vel then
+		new:set_velocity (vel)
+	end
+	return new
+end

@@ -382,7 +382,10 @@ local function teleport_finished(obj)
 	end, obj)
 end
 
-local function finalize_teleport(obj, pos, old_param2, new_param2)
+-- Move OBJ to the portal at POS in dimension DIM. Entities are re-created
+-- there (mcl_util.move_to_dimension), so the cooloff goes to the object
+-- that arrives.
+local function finalize_teleport(obj, pos, dim, old_param2, new_param2)
 	-- Adjust the player's look direction depending on the relative
 	-- direction of the portals.
 	if obj:is_player() and old_param2 and new_param2 then
@@ -390,32 +393,39 @@ local function finalize_teleport(obj, pos, old_param2, new_param2)
 		obj:set_look_horizontal(obj:get_look_horizontal() + new_look)
 	end
 
-	-- Teleport
-	mcl_util.teleport_safely (obj, vector.offset (pos,0,-0.5,0))
+	local from = obj:get_dimension()
+	local new = mcl_util.move_to_dimension(obj, dim, vector.offset(pos, 0, -0.5, 0))
+	if new ~= obj then
+		portal_cooloff[obj] = nil
+	end
+	if not new then
+		core.log("warning", "[mcl_portal] could not move object to " .. dim .. " " .. tostring(pos))
+		return
+	end
+	portal_cooloff[new] = true
 
-	if obj:is_player() then
-		core.sound_play("mcl_portals_teleport", {pos = pos, gain = 0.5, max_hear_distance = 1}, true)
-		mcl_worlds.dimension_change(obj)
-		core.log("action", "[mcl_portal] " .. obj:get_player_name() .. " teleported to " .. tostring(pos))
+	if new:is_player() then
+		core.sound_play("mcl_portals_teleport", {pos = pos, gain = 0.5, max_hear_distance = 1, dim = dim}, true)
+		core.log("action", "[mcl_portal] " .. new:get_player_name() .. " teleported to " .. dim .. " " .. tostring(pos))
 
-		local _, dim = mcl_worlds.y_to_layer (pos.y)
-		if dim == "nether" then
-			awards.unlock (obj:get_player_name(), "mcl:theNether")
+		if dim == "nether" and from ~= "nether" then
+			awards.unlock (new:get_player_name(), "mcl:theNether")
 		end
 	else
-		local l = obj:get_luaentity()
+		local l = new:get_luaentity()
 		if l and l.is_mob then
 			l._just_portaled = 10 -- wait 10 second before able to teleport again
 			l.reset_fall_damage = true
 		end
 	end
 
-	teleport_finished(obj)
+	teleport_finished(new)
 end
 
-local function build_portal_and_teleport(obj, pos, param2, bad_spot)
+-- Runs in DIM's context (the emerge callback's).
+local function build_portal_and_teleport(obj, pos, param2, bad_spot, dim)
 	build_portal(pos, param2, bad_spot)
-	finalize_teleport(obj, pos, param2, param2)
+	finalize_teleport(obj, pos, dim, param2, param2)
 end
 
 local function can_place_portal(pos, player_name)
@@ -468,7 +478,7 @@ local function get_teleport_target(pos)
 end
 
 -- Get portal nearby position in dimension or nil.
-local function get_linked_portal(dim, pos)
+local function get_linked_portal_1(dim, pos)
 	local portals = get_portals(dim)
 
 	table.sort(portals, function(a, b)
@@ -489,9 +499,15 @@ local function get_linked_portal(dim, pos)
 	end
 end
 
+-- The portal nodes are checked (and stale entries dropped) in DIM.
+local function get_linked_portal(dim, pos)
+	return core.with_dimension(dim, get_linked_portal_1, dim, pos)
+end
+
 -- Scan emerged area and build a portal at a suitable spot. If no suitable spot
--- is found, then it will build the portal at a random location.
-local function portal_emerge_area (player, param)
+-- is found, then it will build the portal at a random location. Runs in the
+-- target dimension's context (teleport_with_emerge's callback).
+local function portal_emerge_area (obj, param)
 	if param.done_flag then
 		return
 	end
@@ -501,26 +517,18 @@ local function portal_emerge_area (player, param)
 	local minpos = param.minpos
 	local maxpos = param.maxpos
 	local param2 = param.param2
-	local obj = param.obj
-	local player_name = obj:get_player_name()
+	local player_name = obj:is_player() and obj:get_player_name() or ""
 
 	-- Use any portal that has already have been created by a
 	-- previous emerge operation.
 	do
 		local linked_portal = get_linked_portal (dim, target)
 		if linked_portal then
+			param.done_flag = true
 			core.load_area (linked_portal, linked_portal, dim)
-			finalize_teleport (obj, linked_portal, nil, nil)
+			finalize_teleport (obj, linked_portal, dim, nil, nil)
 			return
 		end
-	end
-
-	-- Since there is a significant delay until the callback is run, we do
-	-- another check if the player is still standing in the portal.
-	if not in_portal(obj) and not mcl_biome_dispatch.in_limbo (obj) then
-		portal_cooloff[obj] = nil
-	elseif mcl_biome_dispatch.in_limbo (obj) then
-		portal_cooloff[obj] = true
 	end
 
 	local function finalize(obj, pos, param2, bad_pos)
@@ -530,8 +538,8 @@ local function portal_emerge_area (player, param)
 		end
 
 		pos = vector.new(pos.x, pos.y + 1, pos.z)
-		build_portal_and_teleport(obj, pos, param2, bad_pos)
 		param.done_flag = true
+		build_portal_and_teleport(obj, pos, param2, bad_pos, dim)
 	end
 
 	local liquid_pos
@@ -560,13 +568,13 @@ local function portal_emerge_area (player, param)
 		end
 	end
 
-	core.sound_play("mcl_portals_teleport", {pos = obj:get_pos(), gain = 0.5, max_hear_distance = 1}, true)
 	core.log("action", "[mcl_portal] Could not generate destination portal for " .. player_name .. " at " .. tostring(portal))
-	core.remove_node(portal, dim)
+	core.remove_node(portal, param.src_dim)
 	teleport_finished(obj)
 end
 
-local function teleport(obj)
+-- Runs in OBJ's dimension (see teleport).
+local function teleport_1(obj)
 	local portal, node = in_portal(obj)
 	if not portal or portal_cooloff[obj] then
 		return
@@ -584,41 +592,68 @@ local function teleport(obj)
 	register_portal(portal) -- Register portal if not already registered.
 	portal_cooloff[obj] = true
 
+	local src_dim = obj:get_dimension()
+	local param2 = node.param2 ---@diagnostic disable-line: need-check-nil
 	local linked_portal = get_linked_portal(dim, target)
+	local msg = dim == "nether" and S ("Entering the Nether")
+		or S ("Leaving the Nether")
 	if linked_portal then
-		local linked_node = core.get_node(linked_portal, dim)
-		finalize_teleport(obj, linked_portal, node.param2, linked_node.param2) ---@diagnostic disable-line: need-check-nil
+		-- Load the destination before moving there.
+		mcl_biome_dispatch.teleport_with_emerge (obj,
+			vector.offset (linked_portal, -8, -8, -8),
+			vector.offset (linked_portal, 8, 8, 8), msg,
+			function (obj)
+				local linked_node = core.get_node (linked_portal, dim)
+				finalize_teleport (obj, linked_portal, dim, param2, linked_node.param2)
+			end, nil, dim)
 	elseif not obj:get_attach () then
-		local param2 = node.param2 ---@diagnostic disable-line: need-check-nil
 		local y_min = search_y_min[dim]
 		local y_max = search_y_max[dim]
-		local minpos = vector.new(target.x - 64, y_min, target.z - 64)
-		local maxpos = vector.new(target.x + 64, y_max, target.z + 64)
-		local msg = dim == "nether" and S ("Entering the Nether")
-			or S ("Leaving the Nether")
-		mcl_biome_dispatch.teleport_with_emerge (obj, minpos, maxpos, msg,
-							 portal_emerge_area, {
-			obj = obj,
+		-- Mineclonia searches target +-16 for a spot; emerge that plus a
+		-- margin (upstream emerged +-64 for its own reasons).
+		local minpos = vector.new(target.x - 16, y_min, target.z - 16)
+		local maxpos = vector.new(target.x + 16, y_max, target.z + 16)
+		mcl_biome_dispatch.teleport_with_emerge (obj,
+			vector.offset (minpos, -8, 0, -8),
+			vector.offset (maxpos, 8, 0, 8), msg,
+			portal_emerge_area, {
 			param2 = param2,
-			minpos = vector.offset (minpos, 48, 0, 48),
-			maxpos = vector.offset (maxpos, -48, 0, -48),
+			minpos = minpos,
+			maxpos = maxpos,
 			portal = portal,
 			dim = dim,
+			src_dim = src_dim,
 			target = target,
 			done_flag = false,
-		})
+		}, dim)
+	else
+		portal_cooloff[obj] = nil
 	end
 end
 
+local function teleport(obj)
+	if not obj:get_pos() then
+		return
+	end
+	core.with_dimension(obj:get_dimension(), teleport_1, obj)
+end
+
 local function initiate_teleport(obj)
+	if portal_cooloff[obj] then
+		return
+	end
 	local creative = core.is_creative_enabled(obj:is_player() and obj:get_player_name() or nil)
 	local l = obj:get_luaentity()
-	if l and l.is_mob and not l._just_portaled then
-		teleport(obj) -- mobs always teleported instantly
+	if l and l.is_mob then
+		if not l._just_portaled then
+			teleport(obj) -- mobs always teleported instantly
+		end
 	elseif obj:is_player() then
 		core.after(creative and 0 or TELEPORT_DELAY, function()
 			teleport(obj)
 		end)
+	elseif l and l.name == "__builtin:item" then
+		teleport(obj) -- dropped items go through, as in Minecraft
 	end
 end
 

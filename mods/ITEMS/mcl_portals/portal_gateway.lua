@@ -29,18 +29,45 @@ local gateway_schematic_path = core.get_modpath("mcl_portals").."/schematics/mcl
 local f = io.open(gateway_schematic_path, "rb")
 local path_gateway_portal = f and f:close() and gateway_schematic_path or nil
 
+-- Without the schematic file (not in this tree), build the gateway from
+-- nodes: the gateway block between two bedrock plus shapes, as Minecraft's.
+local function build_gateway_portal(pos)
+	local bedrock = {}
+	for _, dy in ipairs({-1, 1}) do
+		for _, o in ipairs({{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}}) do
+			table.insert(bedrock, vector.offset(pos, o[1], dy, o[2]))
+		end
+	end
+	core.bulk_set_node(bedrock, {name = "mcl_core:bedrock"})
+	core.set_node(pos, {name = "mcl_portals:portal_gateway"})
+end
+
 local function spawn_gateway_portal(pos, dest_str)
+	if not path_gateway_portal then
+		build_gateway_portal(pos)
+		if dest_str then
+			core.get_meta(pos):set_string("mcl_portals:gateway_destination", dest_str)
+		end
+		return true
+	end
 	return mcl_structures.place_schematic(vector.add(pos, vector.new(-1, -2, -1)), path_gateway_portal, "0", nil, true, nil, dest_str and function()
 		core.get_meta(pos):set_string("mcl_portals:gateway_destination", dest_str)
 	end)
 end
 
+-- The next of the 20 gateways around the main island (called on the
+-- dragon's death). Built in the End once its area is loaded.
 function mcl_portals.spawn_gateway_portal()
 	local id = storage:get_int("gateway_last_id") + 1
 	local pos = gateway_positions[id]
 	if not pos then return end
 	storage:set_int("gateway_last_id", id)
-	spawn_gateway_portal(pos)
+	core.emerge_area(vector.offset(pos, -2, -3, -2), vector.offset(pos, 2, 3, 2), function(_, _, remaining)
+		if remaining == 0 then
+			spawn_gateway_portal(pos)
+		end
+	end, nil, "end")
+	return pos
 end
 
 local gateway_def = table.copy(core.registered_nodes["mcl_portals:portal_end"])
@@ -74,49 +101,45 @@ local function find_destination_pos(minp, maxp)
 end
 
 local preparing = {}
+-- Objects that just arrived through a gateway: they land next to the
+-- destination gateway and must not bounce straight back.
+local arrived = {}
 
+-- Gateways lead from one place in the End to another: an in-dimension
+-- move. The destination is emerged first, then its gateway is built (the
+-- first time) and the object moved next to it.
 local function teleport(pos, obj)
 	local meta = core.get_meta(pos)
 	local dest_portal
 	local dest_str = meta:get_string("mcl_portals:gateway_destination")
 	local pos_str = core.pos_to_string(pos)
-	local levelgen_enabled = mcl_levelgen.levelgen_enabled
+	local build_dest = false
 	if dest_str == "" then
-		dest_portal = vector.multiply(vector.direction(vector.new(0, pos.y, 0), pos), math.random(1024, 1167))
+		dest_portal = vector.multiply(vector.direction(vector.new(0, pos.y, 0), pos), math.random(1024, 1167)):round()
 		dest_portal.y = mcl_vars.mg_end_min + 75
-		if not levelgen_enabled then
-			spawn_gateway_portal(dest_portal, pos_str)
-		end
+		build_dest = true
 		meta:set_string("mcl_portals:gateway_destination", core.pos_to_string(dest_portal))
 	else
 		dest_portal = core.string_to_pos(dest_str)
 	end
 
-	if not levelgen_enabled then
-		local minp = vector.subtract(dest_portal, vector.new(5, 40, 5))
-		local maxp = vector.add(dest_portal, vector.new(5, 10, 5))
-		preparing[pos_str] = true
-		core.emerge_area(minp, maxp, function(_, _, calls_remaining)
-			if calls_remaining < 1 then
-				if obj and obj:is_player() or obj:get_luaentity() then
-					mcl_util.teleport_safely (obj, find_destination_pos(minp, maxp) or vector.add(dest_portal, vector.new(0, 3.5, 0)))
-				end
-				preparing[pos_str] = false
-			end
-		end)
-	elseif not obj:get_attach () then
-		local minp = vector.subtract (dest_portal, vector.new (64, 64, 64))
-		local maxp = vector.add (dest_portal, vector.new(64, 64, 64))
-		local minp_search = vector.subtract(dest_portal, vector.new(5, 40, 5))
-		local maxp_search = vector.add(dest_portal, vector.new(5, 10, 5))
-		mcl_biome_dispatch.teleport_with_emerge (obj, minp, maxp, nil, function (_, _)
-			spawn_gateway_portal (dest_portal, pos_str)
-			-- If obj is attached, this call will produce no effect.
-			local dst = find_destination_pos (minp_search, maxp_search)
-				or vector.add (dest_portal, vector.new (0, 3.5, 0))
-			mcl_util.teleport_safely (obj, dst)
-		end)
-	end
+	local minp = vector.subtract(dest_portal, vector.new(5, 40, 5))
+	local maxp = vector.add(dest_portal, vector.new(5, 10, 5))
+	preparing[pos_str] = true
+	core.emerge_area(minp, maxp, function(_, _, calls_remaining)
+		if calls_remaining > 0 then
+			return
+		end
+		if build_dest then
+			spawn_gateway_portal(dest_portal, pos_str)
+		end
+		preparing[pos_str] = false
+		if obj and obj:get_pos() and (obj:is_player() or obj:get_luaentity()) then
+			mcl_util.teleport_safely (obj, find_destination_pos(minp, maxp) or vector.add(dest_portal, vector.new(0, 3.5, 0)))
+			arrived[obj] = true
+			core.after(3, function() arrived[obj] = nil end)
+		end
+	end, nil, "end")
 end
 
 core.register_abm({
@@ -127,13 +150,18 @@ core.register_abm({
 	action = function(pos)
 		if preparing[core.pos_to_string(pos)] then return end
 		for obj in core.objects_inside_radius(pos, 1) do
-			if mcl_portals.object_teleport_allowed (obj) then
+			if not arrived[obj] and mcl_portals.object_teleport_allowed (obj) then
 				local luaentity = obj:get_luaentity()
 				if luaentity and luaentity.name == "mcl_throwing:ender_pearl" then
 					obj:remove()
 					obj = luaentity._thrower
+					if type(obj) == "string" then
+						obj = core.get_player_by_name(obj)
+					end
 				end
-				teleport(pos, obj)
+				if obj then
+					teleport(pos, obj)
+				end
 				return
 			end
 		end

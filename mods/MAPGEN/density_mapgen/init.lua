@@ -747,19 +747,9 @@ minetest.register_dimension("end", {
 				chunk_grid_spacing = 4,  -- MC spacing=20 chunks / ~5 = 4
 				probability = 0.6,       -- 60% of grid-eligible end-stone chunks
 			},
-			{
-				-- End spikes (obsidian pillars) are a SPECIAL CASE: in Minecraft
-				-- exactly 10 pillars generate at FIXED positions around (0,0) on
-				-- the main end island. The density-function primitives can't
-				-- express "within radius R of origin", so we fire anywhere and
-				-- let the Lua callback gate on distance from origin (only the
-				-- chunk containing the main island will actually place them).
-				name = "end_spike",
-				where = { type = "constant", value = 1.0 },
-				surface_nodes = { "mcl_end:end_stone" },
-				per_chunk = true,
-				probability = 1.0,       -- Lua callback decides whether to place
-			},
+			-- The End spikes, the exit portal podium, the crystals and
+			-- the dragon are not a zone: end_fight.lua builds them on the
+			-- server the first time a player enters the End.
 			{
 				name = "end_gateway",
 				where = { type = "constant", value = 1.0 },
@@ -1164,6 +1154,144 @@ if mcl_mobspawners and mcl_mobspawners.setup_spawner then
 		end,
 	})
 end
+
+-- Strongholds (placed by the mapgen from upstream's ring layout and portal
+-- room schematic): the chests get upstream's loot and the spawner its
+-- silverfish once the room is loaded. Gated on the structure registry, so
+-- no other chest or spawner is touched.
+local stronghold_loot = {{
+	stacks_min = 2,
+	stacks_max = 3,
+	items = {
+		{ itemstring = "mcl_core:apple", weight = 15, amount_min = 1, amount_max = 3 },
+		{ itemstring = "mcl_farming:bread", weight = 15, amount_min = 1, amount_max = 3 },
+		{ itemstring = "mcl_core:iron_ingot", weight = 10, amount_min = 1, amount_max = 5 },
+		{ itemstring = "mcl_throwing:ender_pearl", weight = 10, amount_min = 1, amount_max = 1 },
+		{ itemstring = "mcl_redstone:redstone", weight = 5, amount_min = 4, amount_max = 9 },
+		{ itemstring = "mcl_core:gold_ingot", weight = 5, amount_min = 1, amount_max = 3 },
+		{ itemstring = "mcl_tools:pick_iron", weight = 5 },
+		{ itemstring = "mcl_tools:sword_iron", weight = 5 },
+		{ itemstring = "mcl_armor:helmet_iron", weight = 5 },
+		{ itemstring = "mcl_armor:chestplate_iron", weight = 5 },
+		{ itemstring = "mcl_armor:leggings_iron", weight = 5 },
+		{ itemstring = "mcl_armor:boots_iron", weight = 5 },
+		{ itemstring = "mcl_core:diamond", weight = 3, amount_min = 1, amount_max = 3 },
+		{ itemstring = "mcl_jukebox:record_mellohi", weight = 1 },
+		{ itemstring = "mcl_mobitems:leather", weight = 1, amount_min = 1, amount_max = 5 },
+		{ itemstring = "mcl_mobitems:saddle", weight = 1 },
+		{ itemstring = "mcl_mobitems:iron_horse_armor", weight = 1 },
+		{ itemstring = "mcl_mobitems:gold_horse_armor", weight = 1 },
+		{ itemstring = "mcl_mobitems:diamond_horse_armor", weight = 1 },
+		{ itemstring = "mcl_core:apple_gold", weight = 1 },
+	},
+}}
+
+local function in_stronghold(pos)
+	for _, s in pairs(mcl_levelgen.get_structures_at(pos, true)) do
+		if s.data == "mcl_levelgen:stronghold" then
+			return true
+		end
+	end
+	return false
+end
+
+minetest.register_abm({
+	label = "Fill stronghold chests, set up their silverfish spawner",
+	nodenames = {"mcl_chests:chest_small", "mcl_mobspawners:spawner"},
+	neighbors = {"mcl_core:stonebrick"},
+	interval = 2,
+	chance = 1,
+	catch_up = false,
+	action = function(pos, node)
+		local meta = minetest.get_meta(pos)
+		if meta:get_string("stronghold_done") == "true" or not in_stronghold(pos) then
+			return
+		end
+		meta:set_string("stronghold_done", "true")
+		if node.name == "mcl_mobspawners:spawner" then
+			if mcl_mobspawners and mcl_mobspawners.setup_spawner then
+				mcl_mobspawners.setup_spawner(pos, "mobs_mc:silverfish")
+			end
+			return
+		end
+		local pr = PseudoRandom(pos.x * 37 + pos.z * 53 + pos.y * 17)
+		local inv = meta:get_inventory()
+		inv:set_size("main", 27)
+		if mcl_loot and mcl_loot.get_multi_loot then
+			mcl_loot.fill_inventory(inv, "main",
+				mcl_loot.get_multi_loot(stronghold_loot, pr), pr)
+		end
+	end,
+})
+
+dofile(modpath .. "/end_fight.lua")
+
+-- /locate <structure>: the nearest structure of that kind in the player's
+-- dimension. Built ones come from the structure registry; where none is
+-- built nearer, the nearest chunk not generated yet that the mapgen will
+-- try one in is predicted with core.locate_feature (the zone grid and
+-- roll, without the terrain gates, so it is labelled a prediction). Strongholds come from their
+-- fixed ring layout.
+local shared = mcl_levelgen.structures_shared
+minetest.register_chatcommand("locate", {
+	params = "<structure>",
+	description = "Find the nearest structure of a kind (e.g. nether_fortress, stronghold, village)",
+	privs = {debug = true},
+	func = function(name, param)
+		local player = minetest.get_player_by_name(name)
+		if not player then
+			return false, "Not in game."
+		end
+		local kind = param:trim()
+		local id = shared.ids[kind]
+		if not id then
+			local kinds = {}
+			for k in pairs(shared.ids) do kinds[#kinds + 1] = k end
+			table.sort(kinds)
+			return false, "Unknown structure. Known: " .. table.concat(kinds, ", ")
+		end
+		local pos = vector.round(player:get_pos())
+		local dim = player:get_dimension()
+		local function dist(p)
+			return math.floor(math.sqrt((p.x - pos.x) ^ 2 + (p.z - pos.z) ^ 2))
+		end
+		if kind == "stronghold" then
+			if dim ~= "overworld" then
+				return false, "Strongholds are in the overworld."
+			end
+			local best
+			for _, p in ipairs(mcl_biome_dispatch.get_stronghold_positions()) do
+				if not best or dist(p) < dist(best) then best = p end
+			end
+			return true, ("Stronghold at %s, %d blocks away"):format(
+				minetest.pos_to_string(best), dist(best))
+		end
+		local best
+		for _, b in ipairs(mcl_levelgen.get_structures_by_id(id, dim)) do
+			local c = vector.new(math.floor((b.min.x + b.max.x) / 2),
+				math.floor((b.min.y + b.max.y) / 2),
+				math.floor((b.min.z + b.max.z) / 2))
+			if not best or dist(c) < dist(best) then best = c end
+		end
+		-- Chunks already generated have had their chance: only one still
+		-- to be generated is a prediction.
+		local p1
+		for _, c in ipairs(minetest.locate_feature(kind, pos, 4000, dim, 64) or {}) do
+			if not c.generated then p1 = c break end
+		end
+		if p1 and (not best or dist(p1) + 200 < dist(best)) then
+			return true, ("No %s found yet; the nearest place one may be "
+				.. "generated is around (%d, ~, %d), %d blocks away"):format(
+				kind, p1.x, p1.z, dist(p1))
+		end
+		if best then
+			return true, ("%s at %s, %d blocks away"):format(kind,
+				minetest.pos_to_string(best), dist(best))
+		end
+		return false, ("No %s found within 4000 blocks in the %s"):format(kind, dim)
+	end,
+})
+
 
 -- Counted, not typed: the figure here was "12 biomes" for as long as the
 -- port has registered 18.

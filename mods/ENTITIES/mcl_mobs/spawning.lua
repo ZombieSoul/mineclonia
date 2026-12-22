@@ -1415,7 +1415,7 @@ local function get_mob_spawner_at_pos (mob, pos)
 		local structures = get_structures_at (pos, false)
 		for _, structure in pairs (structures) do
 			for _, spawner in ipairs (spawners) do
-				if table.indexof (spawner.structures, structure) ~= -1 then
+				if table.indexof (spawner.structures, structure.data) ~= -1 then
 					return spawner
 				end
 			end

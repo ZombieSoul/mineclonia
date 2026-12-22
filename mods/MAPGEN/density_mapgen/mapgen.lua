@@ -389,67 +389,6 @@ local function place_shipwreck(vm, area, data, cx, cy, cz, seed)
 	set(cx + math.floor(length/2), cy + 1, cz, c_chest)
 end
 
--- Stronghold: stone brick complex with an end portal room.
--- Placed underground via register_on_generated (not feature_zones).
-local function place_stronghold(vm, area, data, cx, cy, cz)
-	local function set(x, y, z, cid)
-		if area:containsp({x=x, y=y, z=z}) then
-			data[area:index(x, y, z)] = cid
-		end
-	end
-	local function fill(x1, y1, z1, x2, y2, z2, cid)
-		for z=z1,z2 do for y=y1,y2 do for x=x1,x2 do set(x,y,z,cid) end end end
-	end
-
-	-- Main corridor: 5 high, 3 wide, 16 long
-	fill(cx-8, cy, cz-1, cx+8, cy+4, cz+1, core.CONTENT_AIR)
-	-- Floor + ceiling
-	fill(cx-8, cy-1, cz-2, cx+8, cy-1, cz+2, c_stonebrick)
-	fill(cx-8, cy+5, cz-2, cx+8, cy+5, cz+2, c_stonebrick)
-	-- Walls
-	for x = cx-8, cx+8 do
-		for y = cy, cy+4 do
-			set(x, y, cz-2, c_stonebrick)
-			set(x, y, cz+2, c_stonebrick)
-		end
-	end
-
-	-- Portal room at one end: 7x5x7
-	local rx = cx + 8
-	fill(rx-3, cy, cz-3, rx+3, cy+6, cz+3, core.CONTENT_AIR)
-	fill(rx-3, cy-1, cz-3, rx+3, cy-1, cz+3, c_stonebrick)
-	fill(rx-3, cy+7, cz-3, rx+3, cy+7, cz+3, c_stonebrick)
-	for y = cy, cy+6 do
-		for z = cz-3, cz+3 do
-			set(rx-4, y, z, c_stonebrick)
-			set(rx+4, y, z, c_stonebrick)
-		end
-		for x = rx-3, rx+3 do
-			set(x, y, cz-4, c_stonebrick)
-			set(x, y, cz+4, c_stonebrick)
-		end
-	end
-
-	-- End portal frame: 3x3 ring (corners empty, 8 frames with eyes)
-	for dz = -1, 1 do
-	for dx = -1, 1 do
-		if not (dx == 0 and dz == 0) and not (math.abs(dx)==1 and math.abs(dz)==1) then
-			-- Edge blocks (N, S, E, W and diagonals) = portal frames
-			set(rx+dx, cy+1, cz+dz, c_end_portal_frame_eye)
-		end
-	end
-	end
-	-- Lava pool under the portal
-	set(rx, cy, cz, c_lava)
-
-	-- Silverfish spawner in the portal room
-	set(rx, cy+1, cz+3, c_spawner)
-
-	-- Bookshelves for decoration
-	set(rx-3, cy+1, cz-3, c_bookshelf)
-	set(rx+3, cy+1, cz-3, c_bookshelf)
-end
-
 -- Mineshaft: wooden support tunnels with rails.
 -- Placed underground via register_on_generated.
 local function place_mineshaft(vm, area, data, cx, cy, cz)
@@ -1084,47 +1023,6 @@ end
 -- End spikes: a ring of 10 obsidian pillars of varying heights, plus
 -- a central end fountain bed. Generates as ONE structure from one hit.
 -- This is the main island centerpiece, not individual scattered pillars.
-local function place_end_spike(vm, area, data, cx, cy, cz)
-	local function set(x,y,z,cid) if area:containsp({x=x,y=y,z=z}) then data[area:index(x,y,z)]=cid end end
-	-- 10 pillars in a ring around the anchor, varying heights (like vanilla).
-	-- Heights are surface-relative so they don't depend on absolute Y.
-	local ring_radius = 20
-	local heights = { 10, 12, 13, 14, 16, 18, 19, 20, 22, 24 }  -- above surface
-	for i = 1, 10 do
-		local angle = (i - 1) * (2 * math.pi / 10)
-		local px = cx + math.floor(ring_radius * math.cos(angle) + 0.5)
-		local pz = cz + math.floor(ring_radius * math.sin(angle) + 0.5)
-		local pillar_r = 2
-		local h = heights[i]
-		-- Pillar stands on the surface at its own (px, pz), not the anchor's cy.
-		-- Find this pillar's base surface (scan down from anchor cy for end stone).
-		local base_y = cy
-		for y = cy + 8, cy - 8, -1 do
-			if area:contains(px, y, pz) then
-				local c = data[area:index(px, y, pz)]
-				if c == c_end_stone then base_y = y; break end
-			end
-		end
-		if area:contains(px, base_y, pz) and
-				data[area:index(px, base_y, pz)] == c_end_stone then
-			for dy = 0, h do
-				for dz = -pillar_r, pillar_r do
-				for dx = -pillar_r, pillar_r do
-					if dx*dx + dz*dz <= pillar_r*pillar_r then
-						set(px+dx, base_y+dy, pz+dz, c_obsidian)
-					end
-				end
-				end
-			end
-			-- iron bars cage on top (vanilla detail)
-			set(px, base_y+h+1, pz, c_obsidian)
-		end
-	end
-	-- Central end fountain: small obsidian+bedrock basin
-	for dz=-2,2 do for dx=-2,2 do set(cx+dx,cy,cz+dz,c_obsidian) end end
-	set(cx,cy+1,cz,core.CONTENT_AIR)
-end
-
 -- End gateway: small bedrock portal structure.
 local function place_end_gateway(vm, area, data, cx, cy, cz)
 	local function set(x,y,z,cid) if area:containsp({x=x,y=y,z=z}) then data[area:index(x,y,z)]=cid end end
@@ -1220,9 +1118,19 @@ local function village_too_close(x, z, min_dist)
 	return anchor_too_close(x, z, min_dist, nil, "village")
 end
 
+-- The registry of placed structures (mcl_levelgen.get_structures_at on
+-- the server): every placement is reported through an IPC queue.
+local structures_shared = dofile(core.get_modpath("mcl_levelgen_shim")
+	.. "/structures_shared.lua")
+local current_dim = 0 -- engine dimension id of the chunk being dispatched
+
+-- End cities and gateways stay off the main island (radius 1000).
+local OUTER_END_SQ = 1000 * 1000
+
 local function log_place(zone, x, y, z)
 	core.log("action", ("[MGDENSITY-GATE] placed %s at (%d,%d,%d)"):format(
 		tostring(zone), x, y, z))
+	structures_shared.enqueue(current_dim, zone, x, y, z)
 end
 
 -- Villages aren't placed from this (mapgen) environment: the vendored
@@ -1254,7 +1162,8 @@ do
 	end
 end
 
-core.register_on_feature_placement(function(vm, hits)
+core.register_on_feature_placement(function(vm, hits, dim_id)
+	current_dim = dim_id or 0
 	-- Diagnostic: log each zone hit with the ground node the engine's gates
 	-- judged it on (hit.ground: decided before the decorations ran) and its
 	-- biome. The emerge-thread Lua state is separate from the server env, so
@@ -1477,31 +1386,23 @@ core.register_on_feature_placement(function(vm, hits)
 			enqueue_village({ x = hit.x, y = hit.y, z = hit.z,
 				seed = math.floor(hit.seed) % 2147483647 })
 			record_structure_anchor("village", hit.x, hit.z)
+			structures_shared.enqueue(current_dim, "village", hit.x, hit.y, hit.z)
 			placed_per_chunk[hit.zone] = true
 			core.log("action", string.format(
 				"[MGDENSITY-GATE] scheduled village at (%d,%d,%d)", hit.x, hit.y, hit.z))
 
 		elseif hit.zone == "end_city" then
+			-- Outer islands only, as in Minecraft: the main island is
+			-- the dragon's (end_fight.lua).
+			if hit.x * hit.x + hit.z * hit.z < OUTER_END_SQ then goto next_hit end
 			-- End cities only place on end stone surface
 			local surf_idx = area:index(hit.x, hit.y, hit.z)
 			if data[surf_idx] ~= c_end_stone then goto next_hit end
 			place_end_city(vm, area, data, hit.x, hit.y, hit.z, hit.seed)
 			placed_per_chunk[hit.zone] = true log_place(hit.zone, hit.x, hit.y, hit.z) modified = true
 
-		elseif hit.zone == "end_spike" then
-			-- End spikes are a one-shot global feature: 10 fixed obsidian
-			-- pillars around (0,0) on the main end island. Only place from
-			-- the chunk that contains the origin; the anchor column is just
-			-- the trigger — the ring MUST center on world origin, otherwise
-			-- an island-edge anchor drops the pillars off the island.
-			local dist = math.sqrt(hit.x * hit.x + hit.z * hit.z)
-			if dist > 48 then goto next_hit end  -- not the main-island chunk
-			local surf_idx = area:index(hit.x, hit.y, hit.z)
-			if data[surf_idx] ~= c_end_stone then goto next_hit end
-			place_end_spike(vm, area, data, 0, hit.y, 0)
-			placed_per_chunk[hit.zone] = true log_place(hit.zone, hit.x, hit.y, hit.z) modified = true
-
 		elseif hit.zone == "end_gateway" then
+			if hit.x * hit.x + hit.z * hit.z < OUTER_END_SQ then goto next_hit end
 			local surf_idx = area:index(hit.x, hit.y, hit.z)
 			if data[surf_idx] ~= c_end_stone then goto next_hit end
 			place_end_gateway(vm, area, data, hit.x, hit.y, hit.z)
@@ -1633,7 +1534,50 @@ end)
 local c_chest = core.get_content_id("mcl_chests:chest")
 local cobble = core.get_content_id("mcl_core:cobble")
 
-core.register_on_generated(function(genvm, minp, maxp, blockseed)
+-- Strongholds: upstream's ring layout from the seed (structures_shared),
+-- each at the centre of its own mapgen chunk, built from upstream's portal
+-- room schematic when that chunk is generated. Every frame gets its eye
+-- with Minecraft's 10 % chance.
+local stronghold_schem = modpath
+	.. "/schematics/mcl_structures_end_portal_room_simple.mts"
+local stronghold_list = structures_shared.stronghold_positions(
+	core.get_mapgen_setting("seed"))
+
+local function place_strongholds(vm, minp, maxp, dim_id)
+	if dim_id ~= 0 then
+		return
+	end
+	for _, p in ipairs(stronghold_list) do
+		if p.x >= minp.x and p.x <= maxp.x and p.z >= minp.z and p.z <= maxp.z
+				and p.y >= minp.y and p.y <= maxp.y then
+			-- Room: 13 x 8 x 13; P is its floor centre.
+			local origin = {x = p.x - 6, y = p.y - 1, z = p.z - 6}
+			core.place_schematic_on_vmanip(vm, origin, stronghold_schem,
+				"0", nil, true)
+			local emin, emax = vm:get_emerged_area()
+			local area = VoxelArea:new({MinEdge = emin, MaxEdge = emax})
+			local data = vm:get_data()
+			local pr = PcgRandom(p.x * 341873128712 + p.z * 132897987541)
+			for i in area:iter(origin.x + 4, origin.y + 2, origin.z + 4,
+					origin.x + 8, origin.y + 2, origin.z + 8) do
+				if data[i] == c_end_portal_frame and pr:next(1, 10) == 1 then
+					data[i] = c_end_portal_frame_eye
+				end
+			end
+			vm:set_data(data)
+			core.log("action", ("[MGDENSITY-RARE] placed stronghold at (%d,%d,%d)")
+				:format(p.x, p.y, p.z))
+			structures_shared.enqueue(0, "stronghold", p.x, p.y, p.z,
+				{x = origin.x, y = origin.y, z = origin.z},
+				{x = origin.x + 12, y = origin.y + 7, z = origin.z + 12})
+		end
+	end
+end
+
+core.register_on_generated(function(genvm, minp, maxp, blockseed, dim_id)
+	-- Before the other passes read the vm's data: the schematic is placed
+	-- on the vm directly.
+	place_strongholds(core.get_mapgen_object("voxelmanip"), minp, maxp, dim_id)
 	local vm, emin, emax = core.get_mapgen_object("voxelmanip")
 	local area = VoxelArea:new({ MinEdge = emin, MaxEdge = emax })
 	local data = vm:get_data()
@@ -1658,25 +1602,6 @@ core.register_on_generated(function(genvm, minp, maxp, blockseed)
 		end
 	end
 
-	-- Stronghold: very rare, deep underground.
-	-- MC: 128 total in concentric rings. ~1 per 100 mapgen chunks.
-	if minp.y <= 0 and pr:next(1, 100) == 1 then
-		local cx = math.floor((minp.x + maxp.x) / 2)
-		local cz = math.floor((minp.z + maxp.z) / 2)
-		local cy = nil
-		for y = math.min(maxp.y, 0), minp.y, -1 do
-			if area:contains(cx, y, cz) and data[area:index(cx, y, cz)] == c_stone then
-				cy = y
-				break
-			end
-		end
-		if cy then
-			core.log("action", ("[MGDENSITY-RARE] placed stronghold at (%d,%d,%d)"):format(cx, cy, cz))
-			place_stronghold(vm, area, data, cx, cy, cz)
-			modified = true
-		end
-	end
-
 	-- Mineshaft: MC spacing=1 (very common). ~25% per underground chunk.
 	if minp.y <= 0 and pr:next(1, 4) == 1 then
 		local cx = math.floor((minp.x + maxp.x) / 2)
@@ -1690,6 +1615,7 @@ core.register_on_generated(function(genvm, minp, maxp, blockseed)
 		end
 		if cy then
 			core.log("action", ("[MGDENSITY-RARE] placed mineshaft at (%d,%d,%d)"):format(cx, cy, cz))
+			structures_shared.enqueue(dim_id or 0, "mineshaft", cx, cy, cz)
 			place_mineshaft(vm, area, data, cx, cy, cz)
 			modified = true
 		end
@@ -1708,6 +1634,7 @@ core.register_on_generated(function(genvm, minp, maxp, blockseed)
 		end
 		if cy then
 			core.log("action", ("[MGDENSITY-RARE] placed ancient_city at (%d,%d,%d)"):format(cx, cy, cz))
+			structures_shared.enqueue(dim_id or 0, "ancient_city", cx, cy, cz)
 			place_ancient_city(vm, area, data, cx, cy, cz, blockseed)
 			modified = true
 		end
@@ -1759,6 +1686,7 @@ core.register_on_generated(function(genvm, minp, maxp, blockseed)
 		end
 		if cy then
 			core.log("action", ("[MGDENSITY-RARE] placed trial_chambers at (%d,%d,%d)"):format(cx, cy, cz))
+			structures_shared.enqueue(dim_id or 0, "trial_chambers", cx, cy, cz)
 			place_trial_chambers(vm, area, data, cx, cy, cz)
 			modified = true
 		end

@@ -627,8 +627,10 @@ awards.register_achievement("mcl:zombie_doctor", {
 	group = "Overworld",
 })
 
-if mcl_levelgen.levelgen_enabled or mcl_levelgen.enable_ersatz then
-	-- Level generator-only advancements.
+if mcl_levelgen.levelgen_enabled or mcl_levelgen.enable_ersatz
+	or mcl_levelgen.structure_registry then
+	-- Level generator-only advancements (structures entered: they need
+	-- mcl_levelgen.get_structures_at).
 
 	awards.register_achievement ("mcl:a_terrible_fortress", {
 		title = S ("A Terrible Fortress"),

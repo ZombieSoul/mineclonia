@@ -173,7 +173,10 @@ local function test_player_structures (dtime)
 			if type (trigger) == "table" then
 				local structure = trigger.structure
 				local pos = mcl_util.get_nodepos (player:get_pos ())
-				for _, entry in pairs (get_structures_at (pos, false)) do
+				-- The player's own dimension: this globalstep has no
+				-- dimension context of its own.
+				for _, entry in pairs (get_structures_at (pos, false,
+						player:get_dimension ())) do
 					if entry.data == structure then
 						awards.unlock (player:get_player_name (),
 							       trigger.name)
@@ -185,6 +188,7 @@ local function test_player_structures (dtime)
 	end
 end
 
-if mcl_levelgen.levelgen_enabled or mcl_levelgen.enable_ersatz then
+if mcl_levelgen.levelgen_enabled or mcl_levelgen.enable_ersatz
+	or mcl_levelgen.structure_registry then
 	core.register_globalstep (test_player_structures)
 end

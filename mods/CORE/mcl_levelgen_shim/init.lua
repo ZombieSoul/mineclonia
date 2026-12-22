@@ -2,8 +2,9 @@
 -- surface that ~30 mineclonia mods depend on, backed by the engine's
 -- density-function system instead of the 61K-line Lua mapgen.
 --
--- ALL APIs are stubs/no-ops — they let the 30 dependent mods load without
--- errors. The engine's density-function system handles terrain/biome/features
+-- Most APIs are stubs/no-ops — they let the 30 dependent mods load without
+-- errors. Real ones: the structure registry (get_structures_at,
+-- locate_structure_near, get_stronghold_positions), teleport_with_emerge. The engine's density-function system handles terrain/biome/features
 -- natively. The collected registrations are stored for future translation.
 
 mcl_levelgen = rawget(_G, "mcl_levelgen") or {}
@@ -299,8 +300,120 @@ function mcl_levelgen.index_heightmap(...)
 	return 0
 end
 
-function mcl_levelgen.get_structures_at(...)
-	return {}
+------------------------------------------------------------------------
+-- Structure registry. The density mapgen reports every structure it
+-- places (structures_shared.lua, from the mapgen thread through an IPC
+-- queue); here they go into one AreaStore per dimension, saved in mod
+-- storage. Entries carry upstream's ids in `data`, so the structure
+-- spawners, the achievements and the dolphins find them.
+------------------------------------------------------------------------
+
+local structures_shared = dofile(core.get_modpath("mcl_levelgen_shim")
+	.. "/structures_shared.lua")
+mcl_levelgen.structures_shared = structures_shared
+-- Tells the awards and achievements that get_structures_at answers.
+mcl_levelgen.structure_registry = true
+
+local storage = core.get_mod_storage()
+local area_stores = {}   -- dim name -> AreaStore
+local by_id = {}         -- dim name -> structure id -> list of {min, max}
+
+local function store_for(dim)
+	local st = area_stores[dim]
+	if not st then
+		st = AreaStore()
+		local saved = storage:get_string("structures_" .. dim)
+		if saved ~= "" then
+			st:from_string(core.decode_base64(saved))
+		end
+		area_stores[dim] = st
+		by_id[dim] = {}
+		for _, a in pairs(st:get_areas_in_area(
+				vector.new(-31000, -31000, -31000),
+				vector.new(31000, 31000, 31000), true, true, true)) do
+			local l = by_id[dim][a.data] or {}
+			by_id[dim][a.data] = l
+			l[#l + 1] = {min = a.min, max = a.max}
+		end
+	end
+	return st
+end
+
+local dirty = {}
+local function add_structure(dim, id, minp, maxp)
+	local st = store_for(dim)
+	-- Several reports of one structure (a re-generated chunk) are kept once.
+	for _, a in pairs(st:get_areas_for_pos(minp, true, true)) do
+		if a.data == id and vector.equals(a.min, minp)
+				and vector.equals(a.max, maxp) then
+			return
+		end
+	end
+	st:insert_area(minp, maxp, id)
+	local l = by_id[dim][id] or {}
+	by_id[dim][id] = l
+	l[#l + 1] = {min = vector.copy(minp), max = vector.copy(maxp)}
+	dirty[dim] = true
+end
+mcl_levelgen.add_structure = add_structure
+
+local function save_stores()
+	for dim in pairs(dirty) do
+		storage:set_string("structures_" .. dim,
+			core.encode_base64(area_stores[dim]:to_string()))
+	end
+	dirty = {}
+end
+
+local QUEUE = structures_shared.QUEUE
+local taken = 0 -- slots taken; the IPC queue starts empty each run
+local save_timer = 0
+core.register_globalstep(function(dtime)
+	local count = core.ipc_get(QUEUE .. "count") or 0
+	while taken < count do
+		taken = taken + 1
+		local e = core.ipc_get(QUEUE .. taken)
+		if not e then
+			-- Slot reserved but not filled yet: try again next step.
+			taken = taken - 1
+			break
+		end
+		core.ipc_set(QUEUE .. taken, nil)
+		local dim = core.get_dimension_name(e.dim)
+		if dim then
+			add_structure(dim, e.id, e.minp, e.maxp)
+			core.log("action", ("[STRUCTURES] %s %s %s"):format(
+				dim, e.id, core.pos_to_string(e.anchor)))
+		end
+	end
+	save_timer = save_timer + dtime
+	if save_timer > 5 then
+		save_timer = 0
+		save_stores()
+	end
+end)
+core.register_on_shutdown(save_stores)
+
+local function caller_dim()
+	return core.get_dim_context() or "overworld"
+end
+
+-- Upstream's format: a list of {min, max, data = structure id}.
+function mcl_levelgen.get_structures_at(pos, include_corners, dim)
+	dim = dim or caller_dim()
+	local st = store_for(dim)
+	local list = {}
+	for _, a in pairs(st:get_areas_for_pos(vector.round(pos),
+			include_corners ~= false, true)) do
+		list[#list + 1] = {min = a.min, max = a.max, data = a.data}
+	end
+	return list
+end
+
+-- Placed structures with id ID in DIM, as {min, max} boxes.
+function mcl_levelgen.get_structures_by_id(id, dim)
+	store_for(dim)
+	return by_id[dim][id] or {}
 end
 
 function mcl_levelgen.conv_pos_dimension(...)
@@ -622,14 +735,55 @@ end
 
 mcl_biome_dispatch.in_limbo = function(player_name) return false end
 mcl_biome_dispatch.is_limbo_pos = function(pos) return false end
+-- The End's exit portal podium: density_mapgen/end_fight.lua builds it
+-- and replaces this.
 mcl_biome_dispatch.get_end_portal_pos = function() return nil end
 
-function mcl_biome_dispatch.locate_structure_near(structure_name, pos, radius)
-	return nil
+local function box_centre(b)
+	return vector.new(math.floor((b.min.x + b.max.x) / 2),
+		math.floor((b.min.y + b.max.y) / 2),
+		math.floor((b.min.z + b.max.z) / 2))
 end
 
+-- Upstream's signature: (pos, structure id or list of ids, range,
+-- callback(pos or nil, cb_data), cb_data, retain_p, filter). RANGE is a
+-- Chebyshev distance in upstream's 16-node structure chunks. Answered
+-- from the registry (built structures only), through the callback one
+-- server step later, as upstream's asynchronous search does.
+function mcl_biome_dispatch.locate_structure_near(pos, sids, range,
+		callback, cb_data, retain_p, filter)
+	if type(sids) == "string" then
+		sids = {sids}
+	end
+	local dim = core.get_dim_context() or "overworld"
+	local limit = (range or 16) * 16
+	local best, best_d
+	for _, sid in ipairs(sids) do
+		for _, b in ipairs(mcl_levelgen.get_structures_by_id(sid, dim)) do
+			local c = box_centre(b)
+			local d = math.max(math.abs(c.x - pos.x), math.abs(c.z - pos.z))
+			if d <= limit and (not best_d or d < best_d)
+					and (not filter or filter(c, sid)) then
+				best, best_d = c, d
+			end
+		end
+	end
+	core.after(0, function()
+		if not retain_p or retain_p(cb_data) then
+			callback(best, cb_data)
+		end
+	end)
+end
+
+-- The strongholds' portal rooms: upstream's ring layout from the seed
+-- (structures_shared.lua), built when their chunk is generated.
 function mcl_biome_dispatch.get_stronghold_positions()
-	return {}
+	local list = {}
+	for i, p in ipairs(structures_shared.stronghold_positions(
+			core.get_mapgen_setting("seed"))) do
+		list[i] = vector.copy(p)
+	end
+	return list
 end
 
 function mcl_biome_dispatch.is_slime_chunk(pos, z_arg)
@@ -704,13 +858,22 @@ end
 
 -- STRUCTURE: a name or a definition (as upstream's callers pass it).
 -- Places the first schematic file of the definition, if any.
-function mcl_structures.place_structure(pos, structure, rotation, ...)
+-- Upstream's signature and placement: the schematic centred on POS in x
+-- and z, then def.after_place(pos, def, pr, blockseed). The callers left
+-- (the dragon's exit portal, the crystals' resurrection) place symmetric
+-- schematics, so the rotation stays "0".
+function mcl_structures.place_structure(pos, structure, pr, blockseed)
 	local def = type(structure) == "table" and structure
 		or mcl_structures._registered[structure]
-	if def and def.filenames then
-		core.place_schematic(pos, def.filenames[1], type(rotation) == "string"
-			and rotation or "0", {}, true)
+	if not def or not def.filenames or not def.filenames[1] then
+		return false
 	end
+	core.place_schematic(pos, def.filenames[1], "0", def.replacements, true,
+		"place_center_x,place_center_z")
+	if def.after_place then
+		def.after_place(pos, def, pr, blockseed)
+	end
+	return true
 end
 
 -- Upstream's signature: place SCHEMATIC at POS, then call

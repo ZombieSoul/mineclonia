@@ -931,12 +931,17 @@ end
 local hashpos = mcl_mobs.gwp_longhash
 
 local function find_end_surface_position (x, z, elevation)
+	-- Over the void the dragon flies at end_min + elevation. The scan
+	-- itself goes down to the End's floor: the density mapgen's main
+	-- island lies lower than upstream's (its surface at the centre is
+	-- near y = 41), so stopping at end_min missed the podium.
 	local end_min = mcl_vars.mg_end_platform_pos.y + 10
+	local scan_min = mcl_vars.mg_end_min
 	local end_max = mcl_vars.mg_end_max_official
 	local node = vector.new (math.floor (x + 0.5), end_max,
 				 math.floor (z + 0.5))
 
-	while node.y > end_min do
+	while node.y > scan_min do
 		node.y = node.y - 1
 		local node_data = core.get_node (node)
 		local def = core.registered_nodes[node_data.name]
@@ -1901,7 +1906,7 @@ end
 function dragon:refresh_dragon_fight ()
 	-- Locate and tally remaining crystals.
 	local crystals = {}
-	local center = vector.new (0, mcl_vars.mg_end_platform_pos.y, 0)
+	local center = vector.new (0, mcl_vars.mg_end_min, 0)
 	local min = vector.offset (center, -128, 0, -128)
 	local max = vector.offset (center, 128, mcl_vars.mg_end_max_official - center.y, 128)
 	for object in core.objects_in_area (min, max) do

@@ -691,9 +691,11 @@ function mob_class:check_dying (dtime)
 		if self.object then
 			local rot = self.object:get_rotation ()
 			local x = dtime * 20.0
-			local y = (mathpow (4, x) * rot.z) / mathpow (5, x)
-				- (mathpow (4, x) * pi) / (2 * mathpow (5, x))
-				+ pi * 0.5
+			-- (4/5)^x rather than 4^x / 5^x: after a long server step
+			-- both powers overflow to inf, and inf/inf is NaN, which
+			-- set_rotation rejects with a fatal error.
+			local k = mathpow (0.8, x)
+			local y = k * rot.z - k * pi * 0.5 + pi * 0.5
 			rot.z = y
 			self.object:set_rotation (rot)
 		end

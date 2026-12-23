@@ -234,6 +234,13 @@ minetest.register_dimension("overworld", {
 		surface_depth = "engine",
 	},
 	fill_node = "mcl_core:stone",
+	-- Water only where open to the sea: caves under a roof stay dry, and
+	-- the deepest ones hold lava (upstream's mg_lava_overworld_max).
+	cave_fluid = {
+		sea = "open",
+		lava_level = mcl_vars.mg_lava_overworld_max,
+		lava = "mcl_core:lava_source",
+	},
 	-- Terrain: rolling hills above sea level (Y=0), solid deep underground,
 	-- with caves that only carve below the surface (depth-gated).
 	--

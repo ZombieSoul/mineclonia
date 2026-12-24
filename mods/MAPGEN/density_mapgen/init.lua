@@ -785,41 +785,30 @@ local function reg_ore(ore_node, def)
 	minetest.register_ore(def)
 end
 
--- Coal: abundant, shallow to deep
-reg_ore("mcl_core:stone_with_coal",
-	{ y_max = 96, y_min = -64, clust_scarcity = 525, clust_num_ores = 8, clust_size = 3 })
-reg_ore("mcl_core:stone_with_coal",
-	{ y_max = 96, y_min = -64, clust_scarcity = 3500, clust_num_ores = 20, clust_size = 5 })
+-- Overworld ores: upstream's own table (blobs, per-depth scatter ores in
+-- stone and deepslate, springs), see ores.lua.
+dofile(minetest.get_modpath("density_mapgen") .. "/ores.lua")
 
--- Iron: common, mid-depth
-reg_ore("mcl_core:stone_with_iron",
-	{ y_max = 32, y_min = -48, clust_scarcity = 840, clust_num_ores = 5, clust_size = 3 })
-reg_ore("mcl_core:stone_with_iron",
-	{ y_max = -32, y_min = -128, clust_scarcity = 1200, clust_num_ores = 8, clust_size = 3 })
-
--- Copper: uncommon, mid-depth
-reg_ore("mcl_copper:stone_with_copper",
-	{ y_max = 16, y_min = -64, clust_scarcity = 2800, clust_num_ores = 5, clust_size = 3 })
-
--- Gold: rare, deep
-reg_ore("mcl_core:stone_with_gold",
-	{ y_max = -32, y_min = -128, clust_scarcity = 3600, clust_num_ores = 4, clust_size = 2 })
-
--- Redstone: rare, deep
-reg_ore("mcl_core:stone_with_redstone",
-	{ y_max = -48, y_min = -128, clust_scarcity = 4200, clust_num_ores = 5, clust_size = 3 })
-
--- Lapis: rare, deep
-reg_ore("mcl_core:stone_with_lapis",
-	{ y_max = -48, y_min = -128, clust_scarcity = 4800, clust_num_ores = 4, clust_size = 2 })
-
--- Diamond: very rare, deepest
-reg_ore("mcl_core:stone_with_diamond",
-	{ y_max = -64, y_min = -128, clust_scarcity = 4800, clust_num_ores = 3, clust_size = 2 })
-
--- Emerald: extremely rare (single-block veins)
-reg_ore("mcl_core:stone_with_emerald",
-	{ y_max = -32, y_min = -128, clust_scarcity = 12000, clust_num_ores = 1, clust_size = 1 })
+-- Bedrock floors (and the Nether's roof) are placed by the mapgen script,
+-- which has no mcl_vars of its own: per dimension id, bands of
+-- {outer = solid layer y, inner = last rough layer y, rough = bool}.
+-- Dimension ids follow registration order (the engine's
+-- DimensionManager::createDimensionFromDef: overworld 0, then the next free
+-- id), so the nether registered above is 1. core.get_dimension_id cannot be
+-- called during load.
+local DIM_OVERWORLD, DIM_NETHER = 0, 1
+core.ipc_set("density_mapgen:bedrock", {
+	[DIM_OVERWORLD] = {
+		{outer = mcl_vars.mg_bedrock_overworld_min, inner = mcl_vars.mg_bedrock_overworld_max,
+			rough = mcl_vars.mg_bedrock_is_rough},
+	},
+	[DIM_NETHER] = {
+		{outer = mcl_vars.mg_bedrock_nether_bottom_min, inner = mcl_vars.mg_bedrock_nether_bottom_max,
+			rough = mcl_vars.mg_bedrock_is_rough},
+		{outer = mcl_vars.mg_bedrock_nether_top_max, inner = mcl_vars.mg_bedrock_nether_top_min,
+			rough = mcl_vars.mg_bedrock_is_rough},
+	},
+})
 
 -- Nether quartz: netherrack veins (nether dimension)
 reg_ore("mcl_nether:quartz_ore",

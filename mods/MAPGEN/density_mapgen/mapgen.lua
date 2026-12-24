@@ -389,9 +389,30 @@ local function place_shipwreck(vm, area, data, cx, cy, cz, seed)
 	set(cx + math.floor(length/2), cy + 1, cz, c_chest)
 end
 
+-- Liquids (water, lava, either state): structures that carve must not cut
+-- into them, or the sea drains into the caves they cross.
+local liquid_cids = {}
+for name, def in pairs(core.registered_nodes) do
+	if def.liquidtype and def.liquidtype ~= "none" then
+		liquid_cids[core.get_content_id(name)] = true
+	end
+end
+
 -- Mineshaft: wooden support tunnels with rails.
--- Placed underground via register_on_generated.
+-- Placed underground via register_on_generated. Like Minecraft's structure
+-- pieces, it is not placed where its box (with a one-node margin) holds
+-- liquid: carving the seabed or a cave_fluid barrier opens the sealed caves
+-- below to the sea. Returns whether it was placed.
 local function place_mineshaft(vm, area, data, cx, cy, cz)
+	for z = cz - 2, cz + 2 do
+		for y = cy - 2, cy + 4 do
+			for x = cx - 17, cx + 17 do
+				if area:contains(x, y, z) and liquid_cids[data[area:index(x, y, z)]] then
+					return false
+				end
+			end
+		end
+	end
 	local function set(x, y, z, cid)
 		if area:containsp({x=x, y=y, z=z}) then
 			data[area:index(x, y, z)] = cid
@@ -422,6 +443,7 @@ local function place_mineshaft(vm, area, data, cx, cy, cz)
 			set(cx+dx, cy+3, cz, c_oak_wood) -- top beam
 		end
 	end
+	return true
 end
 
 -- Ocean monument: prismarine structure with sea lanterns.
@@ -1613,10 +1635,9 @@ core.register_on_generated(function(genvm, minp, maxp, blockseed, dim_id)
 				break
 			end
 		end
-		if cy then
+		if cy and place_mineshaft(vm, area, data, cx, cy, cz) then
 			core.log("action", ("[MGDENSITY-RARE] placed mineshaft at (%d,%d,%d)"):format(cx, cy, cz))
 			structures_shared.enqueue(dim_id or 0, "mineshaft", cx, cy, cz)
-			place_mineshaft(vm, area, data, cx, cy, cz)
 			modified = true
 		end
 	end
@@ -1698,3 +1719,54 @@ core.register_on_generated(function(genvm, minp, maxp, blockseed, dim_id)
 end)
 
 core.log("action", "[density_mapgen] mapgen script loaded (full structure suite)")
+
+-- Bedrock (upstream's mcl_mapgen_core pattern): per dimension a floor band
+-- and, for the Nether, a roof band. The outermost layer of a band is solid,
+-- the layers inward rough, each with a falling chance (4/5, 3/5, ... for a
+-- 5-layer band). Everything beyond a band (below the floor, above the roof)
+-- is bedrock too: the density function goes on there, and nothing of it
+-- should be reachable. Bands and dimension ids come from the server's
+-- mcl_vars through IPC (init.lua).
+local bedrock_bands = core.ipc_get("density_mapgen:bedrock") or {}
+local c_bedrock = core.get_content_id("mcl_core:bedrock")
+if c_bedrock ~= core.CONTENT_IGNORE then
+	core.register_on_generated(function(_, minp, maxp, blockseed, dim_id)
+		local bands = bedrock_bands[dim_id]
+		if not bands then
+			return
+		end
+		local vm, data, area
+		local pr = PcgRandom(blockseed + 61733)
+		for _, band in ipairs(bands) do
+			-- outer: the solid layer's y; dir: +1 for a floor, -1 for a roof.
+			local outer, inner, dir = band.outer, band.inner, band.outer <= band.inner and 1 or -1
+			local lo = dir == 1 and minp.y or math.max(minp.y, inner)
+			local hi = dir == 1 and math.min(maxp.y, inner) or maxp.y
+			if lo <= hi then
+				if not vm then
+					local emin, emax
+					vm, emin, emax = core.get_mapgen_object("voxelmanip")
+					area = VoxelArea:new({MinEdge = emin, MaxEdge = emax})
+					data = vm:get_data()
+				end
+				local span = math.abs(inner - outer) + 1
+				for z = minp.z, maxp.z do
+					for y = lo, hi do
+						local depth = (y - outer) * dir -- 0 at the solid layer
+						local vi = area:index(minp.x, y, z)
+						for _ = minp.x, maxp.x do
+							if depth <= 0 or (band.rough and pr:next(1, span) > depth)
+									or not band.rough then
+								data[vi] = c_bedrock
+							end
+							vi = vi + 1
+						end
+					end
+				end
+			end
+		end
+		if vm then
+			vm:set_data(data)
+		end
+	end)
+end

@@ -623,12 +623,20 @@ minetest.register_dimension("nether", {
 				seed=3344, octaves=2, persist=0.5 },
 		},
 	},
+	-- A cavern between the bedrock floor (0) and roof (127): solid near
+	-- both, open in the middle. The larger of a falling (floor) and a
+	-- rising (ceiling) gradient, minus noise: uneven floors, hanging
+	-- ceilings, and where the noise is low, pillars across the middle.
 	density = {
 		type = "subtract",
-		a = { type = "y_gradient", y_min = 0, y_max = 128, low = 1.0, high = -1.0 },
+		a = {
+			type = "max",
+			a = { type = "y_gradient", y_min = 8, y_max = 56, low = 1.0, high = -0.6 },
+			b = { type = "y_gradient", y_min = 84, y_max = 124, low = -0.6, high = 1.0 },
+		},
 		b = {
 			type = "noise",
-			params = { offset=0, scale=0.6, spread={x=30,y=30,z=30},
+			params = { offset=0, scale=0.7, spread={x=30,y=30,z=30},
 				seed=8282, octaves=3, persist=0.5 },
 		},
 	},
